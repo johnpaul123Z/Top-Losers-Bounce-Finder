@@ -58,7 +58,7 @@ This repo includes `render.yaml` with:
 - `ai-bounce-finder-daily-trade` (weekdays at 14:31 UTC = 9:31 AM ET standard time)
 - `ai-bounce-finder-daily-trade-dst` (weekdays at 13:31 UTC = 9:31 AM ET daylight time)
 
-Render cron is UTC and cannot follow US daylight saving by itself. Both jobs run every weekday. Each invocation buys only when the market is open and no buy has been placed yet that market day, so the early run is a no-op and the later run places the single ~$5,000 order at the open. It skips the day unless a candidate is at least 60% and trades at $5 or more with 500,000 average volume. The exit is a 3% take-profit and 2% stop from the fill, held up to 3 market days.
+Render cron is UTC and cannot follow US daylight saving by itself. Both jobs run every weekday. Each invocation buys only when the market is open and no buy has been placed yet that market day, so the early run is a no-op and the later run places the single ~$5,000 order at the open. It buys a stock whose last completed session fell at least 5%, and only when that score is at least 60% and the stock trades at $5 or more with 500,000 average volume. The exit is a 3% take-profit and 2% stop from the fill, held up to 3 market days.
 
 On Render, configure secrets:
 

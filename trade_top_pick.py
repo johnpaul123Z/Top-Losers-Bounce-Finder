@@ -19,11 +19,9 @@ from alpaca.trading.requests import (
 from dotenv import load_dotenv
 
 from alpaca_reporting import export_trades_json
-from main import HOLD_DAYS, build_rankings, export_json
+from main import HOLD_DAYS, MIN_AVG_VOLUME, MIN_PRICE, build_rankings, export_json
 
 ET = ZoneInfo("America/New_York")
-MIN_PRICE = 5.0
-MIN_AVG_VOLUME = 500_000
 TRADE_LOG_PATH = Path("data/trade_log.json")
 FILL_WAIT_SECONDS = 90
 OPEN_BUY_STATUSES = {
