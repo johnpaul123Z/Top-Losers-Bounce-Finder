@@ -155,13 +155,13 @@ function App() {
           <p className="eyebrow">Trading Dashboard</p>
           <h1>Top Losers Bounce Finder</h1>
           <p className="sub">
-            A machine-learning project that scans top daily losers and ranks
-            which names are most likely to bounce short-term.
+            A rules-based screen that finds S&amp;P 500 stocks pulling back
+            hard while still in an uptrend, with a backtest you can rerun.
           </p>
           <div className="pill-row">
             <span className="pill">React UI</span>
             <span className="pill">Python + yfinance</span>
-            <span className="pill">Random Forest</span>
+            <span className="pill">Pullback Rules</span>
           </div>
         </header>
 
@@ -183,12 +183,12 @@ function App() {
                 <h2>{data?.stats?.totalCandidates ?? 0}</h2>
               </article>
               <article className="card stat">
-                <p>Average Bounce Probability</p>
-                <h2>{pct(data?.stats?.avgBounceProb ?? 0, 1)}</h2>
+                <p>Average 20-Day Move</p>
+                <h2>{pct(data?.stats?.avgDrop20 ?? 0, 1)}</h2>
               </article>
               <article className="card stat">
-                <p>High Confidence (&ge; 60%)</p>
-                <h2>{data?.stats?.highConfidenceCount ?? 0}</h2>
+                <p>Largest Day Drop</p>
+                <h2>{pct(data?.stats?.worstDay ?? 0, 1)}</h2>
               </article>
             </section>
 
@@ -251,9 +251,9 @@ function App() {
                 <ul className="plan-list">
                   <li>Fully automated pipeline runs each morning with no manual stock selection.</li>
                   <li>The model refreshes and caches the ranked bounce candidates automatically.</li>
-                  <li>At the open, the system buys about $5,000 of the best stock whose last session fell at least 5% and scores at least 60%.</li>
-                  <li>Names under $5 or under 500,000 average volume are skipped.</li>
-                  <li>Exits are set from the fill: 3% take-profit, 2% stop, held up to 3 market days.</li>
+                  <li>At the open, the system buys about $5,000 of the deepest pullback that qualifies. Most days none does.</li>
+                  <li>A stock qualifies after a 5%+ one-day drop while above its 200-day average and down 10%+ over 20 sessions.</li>
+                  <li>Exits are set from the fill: 8% take-profit, 15% stop, closed after 15 market days.</li>
                   <li>Only one opening buy is placed per market day.</li>
                   <li>P/L, open positions, and order history update automatically in the dashboard.</li>
                 </ul>
@@ -264,26 +264,26 @@ function App() {
               <article className="card">
                 <h3>Project Explanation</h3>
                 <p>
-                  This model learns from historical big-drop days and checks
-                  whether the stock achieved a small upside bounce in the next
-                  few sessions.
+                  This screen looks for S&amp;P 500 stocks that dropped hard
+                  in one day but are still above their 200-day average. The
+                  deepest 20-day pullback ranks first.
                 </p>
                 <p>
-                  Today, it applies that pattern to the newest top losers and
-                  outputs a probability score for each ticker.
+                  On 10 years of history, these setups won about 65% of the
+                  time with an 8% target, 15% stop, and 15-day hold. Results
+                  use today&apos;s index members and are not a guarantee.
                 </p>
                 <ul>
                   {data?.project?.signals?.map((signal) => (
                     <li key={signal}>{signal}</li>
                   ))}
                 </ul>
-                <h3>How Bounce Predictions Are Made</h3>
+                <h3>How Candidates Are Picked</h3>
                 <p>
-                  For each stock, the model compares today&apos;s setup to past
-                  setups using RSI, volatility, price distance from trend, wick
-                  behavior, volume pressure, and daily return. It then outputs a
-                  bounce probability score based on how often similar patterns
-                  led to a short-term rebound in historical data.
+                  A stock qualifies when its last session closed down 5% or
+                  more, it trades above its 200-day average, it is down 10% or
+                  more over 20 sessions, it costs at least $5, and it averages
+                  500,000 shares a day.
                 </p>
               </article>
 
@@ -294,12 +294,12 @@ function App() {
                     <div className="bar-row" key={row.Ticker}>
                       <div className="bar-head">
                         <strong>{row.Ticker}</strong>
-                        <span>{pct(row.BounceProb)}</span>
+                        <span>{pct(row.Drop20)}</span>
                       </div>
                       <div className="bar-track">
                         <div
                           className="bar-fill"
-                          style={{ width: `${Math.max(0, Math.min(100, row.BounceProb))}%` }}
+                          style={{ width: `${Math.max(0, Math.min(100, Math.abs(row.Drop20) * 2))}%` }}
                         />
                       </div>
                     </div>
@@ -322,7 +322,7 @@ function App() {
                       <th>Return</th>
                       <th>Volume Ratio</th>
                       <th>RSI</th>
-                      <th>Bounce Prob</th>
+                      <th>20-Day Move</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -334,7 +334,7 @@ function App() {
                         <td>{Number(row.VolumeRatio).toFixed(2)}x</td>
                         <td>{Number(row.RSI).toFixed(1)}</td>
                         <td>
-                          <span className="score">{pct(row.BounceProb, 1)}</span>
+                          <span className="score">{pct(row.Drop20, 1)}</span>
                         </td>
                       </tr>
                     ))}

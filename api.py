@@ -82,9 +82,9 @@ def empty_results_payload() -> dict:
         "generatedAt": now_iso(),
         "project": {
             "name": "AI Bounce Finder",
-            "description": "Ranks top daily losers by short-term bounce probability after large down days.",
+            "description": "Finds S&P 500 stocks that fell 5%+ in a day but remain in an uptrend after a 10%+ pullback.",
         },
-        "stats": {"totalCandidates": 0, "avgBounceProb": 0.0, "highConfidenceCount": 0},
+        "stats": {"totalCandidates": 0, "avgDrop20": 0.0, "worstDay": 0.0},
         "candidates": [],
     }
 
@@ -161,16 +161,11 @@ class TradeRequest(BaseModel):
 def trade_now(req: TradeRequest, _: None = Depends(require_dashboard_token)) -> dict:
     ranked = build_rankings(top_n=50)
     if ranked.empty:
-        raise HTTPException(status_code=400, detail="No ranked candidates available.")
+        raise HTTPException(status_code=400, detail="No stock meets the pullback rule today.")
 
     top = ranked.iloc[0]
     symbol = str(top["Ticker"])
-    bounce_prob = float(top["BounceProb"])
-    if bounce_prob < req.min_prob:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Top pick {symbol} probability {bounce_prob:.1f}% below threshold {req.min_prob:.1f}%",
-        )
+    drop20 = float(top["Drop20"])
 
     client = get_trading_client()
     from alpaca.trading.enums import OrderSide, TimeInForce
@@ -188,7 +183,7 @@ def trade_now(req: TradeRequest, _: None = Depends(require_dashboard_token)) -> 
         "ok": True,
         "symbol": symbol,
         "shares": req.shares,
-        "bounceProb": round(bounce_prob, 2),
+        "drop20": round(drop20, 2),
         "orderId": str(order.id),
         "status": str(order.status),
     }

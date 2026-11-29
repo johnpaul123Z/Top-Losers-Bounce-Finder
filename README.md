@@ -1,6 +1,6 @@
 # AI Bounce Finder
 
-Quant workflow that ranks daily market losers by short-term bounce probability and can place paper trades via Alpaca.
+Rules-based screen for S&P 500 stocks that drop hard while still in an uptrend. It can place paper trades via Alpaca and ships with a backtest.
 
 ## Security First
 
@@ -47,8 +47,18 @@ ALLOWED_ORIGINS=http://localhost:5173
 Manual run:
 
 ```bash
-.venv/bin/python trade_top_pick.py --notional 5000 --min-prob 60 --take-profit-pct 3 --stop-loss-pct 2 --require-market-open
+.venv/bin/python trade_top_pick.py --notional 5000 --take-profit-pct 8 --stop-loss-pct 15 --require-market-open
 ```
+
+## Strategy And Backtest
+
+A stock qualifies when its last completed session closed down 5% or more, it is above its 200-day average, it is down 10% or more over 20 sessions, it costs at least $5, and it averages 500,000 shares a day. The deepest 20-session drop is bought at the next open for about $5,000. Exits are set from the fill: +8% take-profit, -15% stop, and a market sell after 15 sessions. Most days nothing qualifies.
+
+```bash
+.venv/bin/python backtest.py
+```
+
+On 498 current S&P 500 stocks over 10 years, net of a 0.1% cost per trade, the rule won about 65% of trades in both 2016-2022 (548 trades, +1.16% average) and 2023-2026 (679 trades, +1.10% average). Rules were chosen on the earlier years only. 2020 lost money on average, and the worst single trade lost about 28%. The test uses today's index members, which overstates results. Treat it as a paper trial.
 
 ## Render Deployment
 
@@ -58,7 +68,7 @@ This repo includes `render.yaml` with:
 - `ai-bounce-finder-daily-trade` (weekdays at 14:31 UTC = 9:31 AM ET standard time)
 - `ai-bounce-finder-daily-trade-dst` (weekdays at 13:31 UTC = 9:31 AM ET daylight time)
 
-Render cron is UTC and cannot follow US daylight saving by itself. Both jobs run every weekday. Each invocation buys only when the market is open and no buy has been placed yet that market day, so the early run is a no-op and the later run places the single ~$5,000 order at the open. It buys a stock whose last completed session fell at least 5%, and only when that score is at least 60% and the stock trades at $5 or more with 500,000 average volume. The exit is a 3% take-profit and 2% stop from the fill, held up to 3 market days.
+Render cron is UTC and cannot follow US daylight saving by itself. Both jobs run every weekday. Each invocation buys only when the market is open and no buy has been placed yet that market day, so the early run is a no-op and the later run places the single ~$5,000 order at the open. It buys only when a stock meets the pullback rule above, and holds up to 15 market days.
 
 On Render, configure secrets:
 
@@ -72,5 +82,5 @@ On Render, configure secrets:
 Cron is already defined in `render.yaml` and runs:
 
 ```bash
-python trade_top_pick.py --notional 5000 --min-prob 60 --take-profit-pct 3 --stop-loss-pct 2 --require-market-open
+python trade_top_pick.py --notional 5000 --take-profit-pct 8 --stop-loss-pct 15 --require-market-open
 ```

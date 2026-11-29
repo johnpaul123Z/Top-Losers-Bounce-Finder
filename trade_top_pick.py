@@ -19,7 +19,7 @@ from alpaca.trading.requests import (
 from dotenv import load_dotenv
 
 from alpaca_reporting import export_trades_json
-from main import HOLD_DAYS, MIN_AVG_VOLUME, MIN_PRICE, build_rankings, export_json
+from main import HOLD_DAYS, STOP_LOSS_PCT, TAKE_PROFIT_PCT, build_rankings, export_json
 
 ET = ZoneInfo("America/New_York")
 TRADE_LOG_PATH = Path("data/trade_log.json")
@@ -312,7 +312,7 @@ def get_reference_price(symbol: str) -> float:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Buy about $5,000 of the top bounce-ranked loser once per market day."
+        description="Buy about $5,000 of the deepest pullback in an uptrending S&P 500 stock, when one qualifies."
     )
     parser.add_argument(
         "--notional",
@@ -329,8 +329,8 @@ def main() -> None:
     parser.add_argument(
         "--min-prob",
         type=float,
-        default=60.0,
-        help="Minimum bounce probability required (0-100). Default: 60.",
+        default=0.0,
+        help="Deprecated and ignored. Kept so older cron commands still run.",
     )
     parser.add_argument(
         "--json-out",
@@ -357,14 +357,14 @@ def main() -> None:
     parser.add_argument(
         "--take-profit-pct",
         type=float,
-        default=3.0,
-        help="Take profit percent above the fill price (default: 3). Set <=0 to skip exits.",
+        default=TAKE_PROFIT_PCT,
+        help=f"Take profit percent above the fill price (default: {TAKE_PROFIT_PCT:g}). Set <=0 to skip exits.",
     )
     parser.add_argument(
         "--stop-loss-pct",
         type=float,
-        default=2.0,
-        help="Stop loss percent below the fill price (default: 2). Set <=0 to skip exits.",
+        default=STOP_LOSS_PCT,
+        help=f"Stop loss percent below the fill price (default: {STOP_LOSS_PCT:g}). Set <=0 to skip exits.",
     )
     args = parser.parse_args()
 
@@ -385,7 +385,7 @@ def main() -> None:
 
     ranked = build_rankings(top_n=50)
     if ranked.empty:
-        print("No ranked candidates available. No trade placed.")
+        print("No stock meets the pullback rule today. No trade placed.")
         return
 
     export_json(ranked, args.json_out)
@@ -397,32 +397,13 @@ def main() -> None:
         f"unrealized=${trades_payload['summary']['unrealizedPnl']:.2f}"
     )
 
-    selected_row = None
-    for _, row in ranked.iterrows():
-        symbol = str(row["Ticker"])
-        bounce_prob = float(row["BounceProb"])
-        price = float(row["Price"]) if row.get("Price") == row.get("Price") else 0.0
-        avg_volume = float(row["AvgVolume"]) if row.get("AvgVolume") == row.get("AvgVolume") else 0.0
-        if bounce_prob < args.min_prob:
-            break
-        if price < MIN_PRICE:
-            print(f"Skip {symbol}: price ${price:.2f} is below ${MIN_PRICE:.0f}.")
-            continue
-        if avg_volume < MIN_AVG_VOLUME:
-            print(f"Skip {symbol}: average volume {avg_volume:,.0f} is below {MIN_AVG_VOLUME:,.0f}.")
-            continue
-        selected_row = row
-        break
-
-    if selected_row is None:
-        print("No tradable candidate cleared the filters. No trade placed.")
-        return
-
+    selected_row = ranked.iloc[0]
     symbol = str(selected_row["Ticker"])
-    bounce_prob = float(selected_row["BounceProb"])
+    day_move = float(selected_row["Return"])
+    drop20 = float(selected_row["Drop20"])
     ref_price = float(selected_row["Price"])
     print(
-        f"Top eligible pick: {symbol} | BounceProb={bounce_prob:.1f}% | "
+        f"Top pick: {symbol} | day {day_move:.2f}% | 20-session {drop20:.2f}% | "
         f"Price=${ref_price:.2f} | AvgVolume={float(selected_row['AvgVolume']):,.0f}"
     )
 
@@ -480,7 +461,8 @@ def main() -> None:
     append_trade(
         {
             "symbol": symbol,
-            "bounceProb": bounce_prob,
+            "dayMovePct": day_move,
+            "drop20Pct": drop20,
             "fillPrice": round(fill_price, 4),
             "shares": filled_qty,
             "notional": round(fill_price * filled_qty, 2),
