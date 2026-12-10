@@ -134,7 +134,10 @@ def get_results(_: None = Depends(require_dashboard_token)) -> dict:
     cached = _load_cached_results()
     if cached and _cache_is_for_today(cached):
         return cached
-    return _rebuild_results_cache()
+    try:
+        return _rebuild_results_cache()
+    except Exception:
+        return cached or empty_results_payload()
 
 
 @app.post("/api/refresh-results")
