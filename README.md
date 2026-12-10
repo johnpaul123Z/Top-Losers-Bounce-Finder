@@ -2,6 +2,24 @@
 
 Rules-based screen for S&P 500 stocks that drop hard while still in an uptrend. It can place paper trades via Alpaca and ships with a backtest.
 
+This repo also includes a **QQQ 1-minute EMA / Supertrend options bot** (`options_bot/`). **Laptop paper trading only** — see [options_bot/README.md](options_bot/README.md). Martingale can blow an account. Live trading is disabled. Do not commit `.env`.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env   # fill ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER=true
+
+.venv/bin/python -m options_bot
+# or: ./run_options_bot.sh
+
+# after a $100 take-profit the bot halts; start entries again with:
+.venv/bin/python -m options_bot --resume
+
+# optional local UI (Bounce Finder and QQQ Options tabs)
+.venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000
+# cd ui && npm install && npm run dev  → http://localhost:5173
+```
+
 ## Security First
 
 - Never commit `.env`.
@@ -64,9 +82,12 @@ On 498 current S&P 500 stocks over 10 years, net of a 0.1% cost per trade, the r
 
 This repo includes `render.yaml` with:
 
-- `ai-bounce-finder` (single Python service that also serves built UI)
+- `ai-bounce-finder` (single Python service that also serves built UI, including the **QQQ Options** tab)
+- `qqq-options-paper-bot` (always-on **worker**; paper QQQ 1m EMA options bot, holds outside RTH)
 - `ai-bounce-finder-daily-trade` (weekdays at 14:31 UTC = 9:31 AM ET standard time)
 - `ai-bounce-finder-daily-trade-dst` (weekdays at 13:31 UTC = 9:31 AM ET daylight time)
+
+The options worker is **not** created until you apply the Blueprint in the Render dashboard (or auto-sync is on) after this file is on the branch Render deploys (`main`). It reuses `ALPACA_API_KEY` / `ALPACA_API_SECRET` from `ai-bounce-finder`. `ALPACA_PAPER` is forced `true`. State lives on a 1 GB disk at `/data`.
 
 Render cron is UTC and cannot follow US daylight saving by itself. Both jobs run every weekday. Each invocation buys only when the market is open and no buy has been placed yet that market day, so the early run is a no-op and the later run places the single ~$5,000 order at the open. It buys only when a stock meets the pullback rule above, and holds up to 15 market days.
 

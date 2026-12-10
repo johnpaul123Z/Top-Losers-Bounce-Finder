@@ -1,0 +1,29 @@
+# QQQ 1-minute EMA / Supertrend options bot (Alpaca paper only)
+underlying: QQQ
+ema_length: 200
+supertrend_atr_period: 10
+supertrend_multiplier: 3.0
+take_profit_dollars: 100.0
+# After a $100 take-profit fill, stop all new entries until --resume or state is cleared.
+halt_after_take_profit: true
+starting_contracts: 1
+# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8
+max_contracts: 8
+# Supertrend is an exit. Set true to also require a bullish Supertrend
+# before the first EMA-up call entry.
+require_supertrend_agree_on_entry: false
+option_multiplier: 100
+poll_seconds: 5
+# Calls: nearest ATM. Puts on the losing-call reverse: 2 contracts, 1-strike OTM.
+call_strike_mode: atm
+put_strike_mode: otm
+otm_steps: 1
+# Nearest expiration within this many calendar days (near-term).
+max_dte: 10
+# Do not buy 0DTE after this ET clock time (QQQ options cutoff is 15:30 ET).
+zero_dte_cutoff_et: "15:00"
+session_start_et: "09:30"
+session_end_et: "16:00"
+bar_lookback_minutes: 500
+state_path: data/options_bot_state.json
+log_path: data/options_bot.log

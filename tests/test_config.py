@@ -1,0 +1,26 @@
+from options_bot.config import load_config
+
+
+def test_env_paths_override_yaml(monkeypatch, tmp_path):
+    state = tmp_path / "state.json"
+    log = tmp_path / "bot.log"
+    monkeypatch.setenv("OPTIONS_BOT_STATE_PATH", str(state))
+    monkeypatch.setenv("OPTIONS_BOT_LOG_PATH", str(log))
+    cfg = load_config()
+    assert cfg.state_path == str(state)
+    assert cfg.log_path == str(log)
+
+
+def test_yaml_defaults_include_otm_puts():
+    cfg = load_config()
+    assert cfg.underlying == "QQQ"
+    assert cfg.ema_length == 200
+    assert cfg.supertrend_atr_period == 10
+    assert cfg.supertrend_multiplier == 3.0
+    assert cfg.take_profit_dollars == 100.0
+    assert cfg.halt_after_take_profit is True
+    assert cfg.starting_contracts == 1
+    assert cfg.max_contracts == 8
+    assert cfg.call_strike_mode == "atm"
+    assert cfg.put_strike_mode == "otm"
+    assert cfg.otm_steps == 1

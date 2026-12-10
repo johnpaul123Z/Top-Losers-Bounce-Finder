@@ -1,0 +1,468 @@
+from __future__ import annotations
+
+import argparse
+import logging
+import tempfile
+import time
+from dataclasses import replace
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+import pandas as pd
+
+from options_bot.broker import AlpacaPaperBroker, OptionsApiGap, PaperOnlyError, in_regular_hours
+from options_bot.config import BotConfig, load_config
+from options_bot.indicators import add_indicators
+from options_bot.logging_utils import log_event, setup_logging
+from options_bot.sizing import size_after_pnl
+from options_bot.state import BotState, load_state, save_state
+from options_bot.strategy import Decision, OpenPosition, evaluate, position_pnl
+
+logger = logging.getLogger("options_bot")
+
+
+class OptionsBot:
+    def __init__(
+        self,
+        cfg: BotConfig,
+        *,
+        broker: Optional[AlpacaPaperBroker] = None,
+        dry_run: bool = False,
+        skip_broker: bool = False,
+    ):
+        self.cfg = cfg
+        self.dry_run = dry_run
+        self.broker = None if skip_broker else broker
+        self.state = load_state(cfg.state_path, starting_size=cfg.starting_contracts)
+        self.state.size = cfg.clamp_qty(self.state.size)
+
+    def attach_broker(self) -> AlpacaPaperBroker:
+        if self.broker is None:
+            self.broker = AlpacaPaperBroker(self.cfg)
+        return self.broker
+
+    def persist(self) -> None:
+        save_state(self.cfg.state_path, self.state)
+
+    def process_bars(self, bars: pd.DataFrame, *, mark: Optional[float] = None) -> Decision:
+        if bars is None or bars.empty or len(bars) < max(self.cfg.ema_length + 2, 15):
+            decision = Decision(action="hold", reason="not enough 1-minute bars for 200 EMA / Supertrend")
+            log_event(logger, "signal", **_decision_fields(decision), size=self.state.size)
+            return decision
+
+        frame = add_indicators(
+            bars,
+            ema_length=self.cfg.ema_length,
+            atr_period=self.cfg.supertrend_atr_period,
+            multiplier=self.cfg.supertrend_multiplier,
+        )
+        last = frame.iloc[-1]
+        prev = frame.iloc[-2]
+        bar_ts = str(frame.index[-1])
+        just_entered = self.state.last_bar_ts == bar_ts and bool((self.state.last_trade or {}).get("entered_this_bar"))
+        position = self.state.open_position()
+        if position and mark is None and self.broker and position.symbol:
+            mark = self.broker.option_mark(position.symbol)
+
+        decision = evaluate(
+            prev_close=float(prev["close"]),
+            close=float(last["close"]),
+            prev_ema=float(prev["ema"]),
+            ema=float(last["ema"]),
+            low=float(last["low"]),
+            high=float(last["high"]),
+            st_direction=_opt_float(last.get("direction")),
+            prev_st_direction=_opt_float(prev.get("direction")),
+            st_lower=_opt_float(last.get("lower")),
+            st_upper=_opt_float(last.get("upper")),
+            position=position,
+            mark=mark,
+            size=self.state.size,
+            cfg=self.cfg,
+            allow_exits=not just_entered,
+            profits_secured=bool(self.state.profits_secured and self.cfg.halt_after_take_profit),
+        )
+        log_event(
+            logger,
+            "signal",
+            bar_ts=bar_ts,
+            **_decision_fields(decision),
+            size=self.state.size,
+        )
+        return decision
+
+    def execute(self, decision: Decision, *, bar_ts: Optional[str] = None) -> None:
+        if decision.action == "hold":
+            if bar_ts:
+                self.state.last_bar_ts = bar_ts
+                self.persist()
+            return
+
+        if decision.action == "enter_call":
+            self._open("call", decision.qty, reason=decision.reason, bar_ts=bar_ts)
+            return
+        if decision.action == "enter_put":
+            self._open("put", decision.qty, reason=decision.reason, bar_ts=bar_ts)
+            return
+        if decision.action == "take_profit":
+            pnl = self._close(reason=decision.reason)
+            self._apply_pnl(pnl, hit_take_profit=True)
+            self._secure_profits(pnl, reason=decision.reason)
+            if bar_ts:
+                self.state.last_bar_ts = bar_ts
+            self.persist()
+            return
+        if decision.action == "supertrend_exit":
+            pnl = self._close(reason=decision.reason)
+            self._apply_pnl(pnl, hit_take_profit=False)
+            if pnl is not None and pnl >= self.cfg.take_profit_dollars:
+                self._secure_profits(pnl, reason=decision.reason)
+            if bar_ts:
+                self.state.last_bar_ts = bar_ts
+            self.persist()
+            return
+        if decision.action == "flip_to_puts":
+            pnl = self._close(reason=decision.reason)
+            self._apply_pnl(pnl, hit_take_profit=False)
+            self._open("put", decision.qty, reason=decision.reason, bar_ts=bar_ts)
+            return
+        if decision.action == "flip_to_calls":
+            pnl = self._close(reason=decision.reason)
+            self._apply_pnl(pnl, hit_take_profit=False)
+            self._open("call", decision.qty, reason=decision.reason, bar_ts=bar_ts)
+            return
+
+    def _apply_pnl(self, pnl: Optional[float], *, hit_take_profit: bool) -> None:
+        old = self.state.size
+        if pnl is None:
+            if hit_take_profit:
+                self.state.size = self.cfg.starting_contracts
+            log_event(
+                logger,
+                "size_step",
+                old=old,
+                new=self.state.size,
+                reason="pnl unknown; size reset on take-profit" if hit_take_profit else "pnl unknown; size unchanged",
+            )
+            return
+        forced_tp = hit_take_profit or pnl >= self.cfg.take_profit_dollars
+        new = size_after_pnl(
+            old,
+            pnl,
+            take_profit_dollars=self.cfg.take_profit_dollars,
+            starting_contracts=self.cfg.starting_contracts,
+            max_contracts=self.cfg.max_contracts,
+        )
+        if forced_tp:
+            new = self.cfg.starting_contracts
+        self.state.size = self.cfg.clamp_qty(new)
+        log_event(
+            logger,
+            "size_step",
+            old=old,
+            new=self.state.size,
+            pnl=pnl,
+            hit_take_profit=forced_tp,
+            last_was_loss=pnl < 0,
+        )
+
+    def _secure_profits(self, pnl: Optional[float], *, reason: str) -> None:
+        if not self.cfg.halt_after_take_profit:
+            return
+        self.state.profits_secured = True
+        self.state.halted_at = datetime.now(timezone.utc).isoformat()
+        log_event(
+            logger,
+            "halt",
+            reason="profits secured; stopped trading",
+            pnl=pnl,
+            exit_reason=reason,
+        )
+
+    def resume(self) -> None:
+        self.state.profits_secured = False
+        self.state.halted_at = None
+        self.state.size = self.cfg.starting_contracts
+        log_event(logger, "resume", reason="halt cleared; entries allowed again")
+        self.persist()
+
+    def _open(self, option_type: str, qty: int, *, reason: str, bar_ts: Optional[str]) -> None:
+        qty = self.cfg.clamp_qty(qty)
+        if self.state.profits_secured and self.cfg.halt_after_take_profit:
+            log_event(logger, "skip_entry", reason="profits secured; stopped trading", option_type=option_type)
+            return
+        if self.state.open_position() is not None:
+            log_event(logger, "skip_entry", reason="already have one open options position", option_type=option_type)
+            return
+        if self.broker is None and not self.dry_run:
+            raise RuntimeError("No broker attached")
+
+        pick = None
+        fill = None
+        if self.broker is not None:
+            existing = self.broker.open_option_positions() if not self.dry_run else []
+            if existing:
+                log_event(
+                    logger,
+                    "skip_entry",
+                    reason="broker already has an options position; one-at-a-time rule",
+                    symbols=[str(p.symbol) for p in existing],
+                )
+                return
+            pick = self.broker.pick_near_term_contract(option_type)
+            log_event(
+                logger,
+                "contract",
+                symbol=pick.symbol,
+                option_type=pick.option_type,
+                strike=pick.strike,
+                expiration=pick.expiration,
+                underlying_price=pick.underlying_price,
+                strike_mode=pick.strike_mode,
+                qty=qty,
+            )
+            fill = self.broker.submit_buy(pick.symbol, qty, dry_run=self.dry_run)
+            log_event(
+                logger,
+                "fill",
+                order_id=fill.order_id,
+                symbol=fill.symbol,
+                side=fill.side,
+                qty=fill.qty,
+                price=fill.filled_avg_price,
+                status=fill.status,
+                reason=reason,
+            )
+            entry = float(fill.filled_avg_price or 0.0)
+            symbol = fill.symbol
+        else:
+            symbol = f"SIM{option_type.upper()}"
+            entry = 1.0
+            log_event(logger, "fill", order_id="simulate", symbol=symbol, side="buy", qty=qty, price=entry, reason=reason)
+
+        self.state.set_position(
+            OpenPosition(option_type=option_type, qty=qty, entry_price=entry, symbol=symbol),
+            extra={"reason": reason, "strike": getattr(pick, "strike", None), "strike_mode": getattr(pick, "strike_mode", None)},
+        )
+        self.state.size = qty
+        self.state.last_trade = {"side": "buy", "symbol": symbol, "qty": qty, "entered_this_bar": True}
+        if bar_ts:
+            self.state.last_bar_ts = bar_ts
+        self.persist()
+
+    def _close(self, *, reason: str) -> Optional[float]:
+        pos = self.state.open_position()
+        if pos is None:
+            log_event(logger, "skip_exit", reason="no local position to close")
+            return None
+        exit_price: Optional[float] = None
+        if self.broker is not None and pos.symbol:
+            mark = self.broker.option_mark(pos.symbol)
+            fill = self.broker.submit_sell(pos.symbol, pos.qty, dry_run=self.dry_run)
+            log_event(
+                logger,
+                "fill",
+                order_id=fill.order_id,
+                symbol=fill.symbol,
+                side=fill.side,
+                qty=fill.qty,
+                price=fill.filled_avg_price,
+                status=fill.status,
+                reason=reason,
+            )
+            exit_price = fill.filled_avg_price if fill.filled_avg_price is not None else mark
+        elif pos.symbol:
+            log_event(logger, "fill", order_id="simulate", symbol=pos.symbol, side="sell", qty=pos.qty, reason=reason)
+
+        pnl = None
+        if exit_price is not None and pos.entry_price:
+            pnl = position_pnl(pos, exit_price, self.cfg.option_multiplier)
+        log_event(
+            logger,
+            "pnl",
+            symbol=pos.symbol,
+            option_type=pos.option_type,
+            qty=pos.qty,
+            entry_price=pos.entry_price,
+            exit_price=exit_price,
+            pnl=pnl,
+            reason=reason,
+        )
+        self.state.last_trade = {"side": "sell", "symbol": pos.symbol, "qty": pos.qty, "pnl": pnl, "reason": reason}
+        self.state.set_position(None)
+        self.persist()
+        return pnl
+
+    def step_once(self) -> Decision:
+        broker = self.attach_broker()
+        if not broker.is_market_open() and not self.dry_run:
+            clock = broker.clock()
+            decision = Decision(action="hold", reason="regular session closed; no trading")
+            log_event(
+                logger,
+                "session",
+                market_open=bool(getattr(clock, "is_open", False)),
+                regular_hours=in_regular_hours(cfg=self.cfg),
+                next_open=str(getattr(clock, "next_open", "")),
+            )
+            log_event(logger, "signal", **_decision_fields(decision), size=self.state.size)
+            return decision
+        bars = broker.fetch_rth_minute_bars()
+        if bars is None or bars.empty:
+            decision = Decision(action="hold", reason="no 1-minute RTH bars")
+            log_event(logger, "signal", **_decision_fields(decision))
+            return decision
+        last_ts = str(bars.index[-1])
+        if self.state.last_bar_ts == last_ts:
+            decision = Decision(action="hold", reason="already processed this 1-minute close")
+            log_event(logger, "signal", bar_ts=last_ts, **_decision_fields(decision), size=self.state.size)
+            return decision
+        mark = None
+        pos = self.state.open_position()
+        if pos and pos.symbol:
+            mark = broker.option_mark(pos.symbol)
+        decision = self.process_bars(bars, mark=mark)
+        self.execute(decision, bar_ts=last_ts)
+        self.state.last_bar_ts = last_ts
+        self.persist()
+        return decision
+
+    def run_forever(self) -> None:
+        log_event(logger, "start", config=self.cfg.__dict__, dry_run=self.dry_run, paper=True)
+        while True:
+            try:
+                self.step_once()
+            except PaperOnlyError:
+                raise
+            except OptionsApiGap as exc:
+                log_event(logger, "api_gap", error=str(exc))
+            except Exception as exc:  # noqa: BLE001 — keep the loop alive
+                log_event(logger, "error", error=str(exc))
+            time.sleep(max(1.0, float(self.cfg.poll_seconds)))
+
+
+def _opt_float(value: Any) -> Optional[float]:
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number != number:  # NaN
+        return None
+    return number
+
+
+def _decision_fields(decision: Decision) -> dict[str, Any]:
+    return {
+        "action": decision.action,
+        "reason": decision.reason,
+        "qty": decision.qty,
+        "option_type": decision.option_type,
+        "signals": decision.signals,
+    }
+
+
+def paper_check(cfg: BotConfig) -> int:
+    broker = AlpacaPaperBroker(cfg)
+    snap = broker.account_snapshot()
+    log_event(logger, "account", **snap)
+    clock = broker.clock()
+    log_event(
+        logger,
+        "clock",
+        is_open=bool(getattr(clock, "is_open", False)),
+        timestamp=str(getattr(clock, "timestamp", "")),
+        next_open=str(getattr(clock, "next_open", "")),
+        next_close=str(getattr(clock, "next_close", "")),
+        regular_hours=in_regular_hours(cfg=cfg),
+    )
+    try:
+        price = broker.underlying_price()
+        log_event(logger, "underlying", symbol=cfg.underlying, price=price)
+    except Exception as exc:  # noqa: BLE001
+        log_event(logger, "api_gap", stage="underlying_price", error=str(exc))
+        return 1
+    try:
+        call = broker.pick_near_term_contract("call")
+        log_event(logger, "contract_check", **call.__dict__)
+        put = broker.pick_near_term_contract("put")
+        log_event(logger, "contract_check", **put.__dict__)
+    except OptionsApiGap as exc:
+        log_event(logger, "api_gap", stage="option_contracts", error=str(exc))
+        return 1
+    return 0
+
+
+def simulate_once(cfg: BotConfig) -> Decision:
+    """Run the engine on a synthetic QQQ series so the bot can be verified without keys."""
+    tmp = Path(tempfile.mkdtemp(prefix="options_bot_sim_"))
+    cfg = replace(cfg, state_path=str(tmp / "state.json"), log_path=str(tmp / "bot.log"))
+    n = max(cfg.ema_length + 30, 230)
+    # Last completed bar is the EMA-up cross so --simulate exercises enter_call.
+    close_vals = [400.0] * (n - 2) + [399.5, 401.0]
+    idx = pd.date_range("2026-12-09 14:00", periods=n, freq="min", tz="America/New_York")
+    closes = pd.Series(close_vals, index=idx)
+    bars = pd.DataFrame(
+        {
+            "open": closes.shift(1).fillna(closes.iloc[0]),
+            "high": closes + 0.4,
+            "low": closes - 0.4,
+            "close": closes,
+            "volume": 1_000_000,
+        },
+        index=idx,
+    )
+    bot = OptionsBot(cfg, skip_broker=True, dry_run=True)
+    decision = bot.process_bars(bars, mark=None)
+    bot.execute(decision, bar_ts=str(bars.index[-1]))
+    return decision
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="QQQ 1m EMA / Supertrend options bot (Alpaca paper only)")
+    parser.add_argument("--config", default=None, help="Path to config.yaml")
+    parser.add_argument("--once", action="store_true", help="Process the latest completed 1m bar and exit")
+    parser.add_argument("--dry-run", action="store_true", help="Log intended orders; do not submit")
+    parser.add_argument("--paper-check", action="store_true", help="Connect to Alpaca paper and print account/contracts")
+    parser.add_argument("--simulate", action="store_true", help="Run the signal engine on synthetic bars (no Alpaca)")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Clear the post-take-profit halt so the bot can enter again",
+    )
+    return parser
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    cfg = load_config(args.config)
+    setup_logging(cfg.log_path)
+    log_event(
+        logger,
+        "boot",
+        paper=True,
+        dry_run=bool(args.dry_run),
+        ts=datetime.now(timezone.utc).isoformat(),
+    )
+    if args.simulate:
+        decision = simulate_once(cfg)
+        log_event(logger, "simulate_done", action=decision.action, reason=decision.reason)
+        return 0
+    if args.paper_check:
+        return paper_check(cfg)
+    bot = OptionsBot(cfg, dry_run=bool(args.dry_run))
+    if args.resume:
+        bot.resume()
+        if not args.once:
+            return 0
+    if args.once:
+        bot.step_once()
+        return 0
+    bot.run_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

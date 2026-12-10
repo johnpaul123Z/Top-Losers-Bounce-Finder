@@ -5,3 +5,5 @@ alpaca-py
 python-dotenv
 fastapi
 uvicorn
+pyyaml
+pytest
