@@ -2,24 +2,18 @@
 
 Rules-based screen for S&P 500 stocks that drop hard while still in an uptrend. It can place paper trades via Alpaca and ships with a backtest.
 
-This repo also includes a **QQQ 1-minute EMA / Supertrend options bot** (`options_bot/`). It is **Alpaca paper trading only**. See [options_bot/README.md](options_bot/README.md) for full rules. Martingale sizing can blow an account; live trading is disabled.
+This repo also includes a **QQQ 1-minute EMA / Supertrend options bot** (`options_bot/`). **Laptop paper trading only** — see [options_bot/README.md](options_bot/README.md). Martingale can blow an account. Live trading is disabled. Do not commit `.env`.
 
 ```bash
-# no Alpaca keys needed
-.venv/bin/python -m options_bot --simulate
-.venv/bin/python -m pytest tests/ -q
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env   # fill ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER=true
 
-# paper account (ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER=true)
-.venv/bin/python -m options_bot --paper-check
-.venv/bin/python -m options_bot --once --dry-run
 .venv/bin/python -m options_bot
-# after a $100 take-profit the bot stops; resume with:
-.venv/bin/python -m options_bot --resume
+# or: ./run_options_bot.sh
 
-# laptop dashboard (local only — API + React)
-.venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000
-# then: cd ui && npm install && npm run dev
-# open http://localhost:5173  (QQQ Options tab)
+# after a $100 take-profit the bot halts; start entries again with:
+.venv/bin/python -m options_bot --resume
 ```
 
 ## Security First
