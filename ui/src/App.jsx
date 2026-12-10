@@ -73,25 +73,12 @@ const buildRealizedPnlSeries = (orders, fallbackTotalPnl = 0) => {
 };
 
 function App() {
-  const [view, setView] = useState(() => (window.location.hash === "#bounce" ? "bounce" : "options"));
   const [data, setData] = useState(null);
   const [trades, setTrades] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const onHash = () => setView(window.location.hash === "#bounce" ? "bounce" : "options");
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-
-  const selectView = (next) => {
-    setView(next);
-    window.location.hash = next === "bounce" ? "bounce" : "options";
-  };
-
-  useEffect(() => {
-    if (view !== "bounce") return;
     const load = async () => {
       try {
         const [resultsRes, tradesRes] = await Promise.all([
@@ -117,7 +104,7 @@ function App() {
       }
     };
     load();
-  }, [view]);
+  }, []);
 
   const topFive = useMemo(() => data?.candidates?.slice(0, 5) ?? [], [data]);
   const pnlSeries = useMemo(
@@ -165,30 +152,23 @@ function App() {
       <div className="bg-glow bg-glow-2" />
 
       <main className="container">
-        <nav className="top-nav" aria-label="Dashboards">
-          <button type="button" className={view === "options" ? "active" : ""} onClick={() => selectView("options")}>
-            QQQ Options
-          </button>
-          <button type="button" className={view === "bounce" ? "active" : ""} onClick={() => selectView("bounce")}>
-            Bounce Finder
-          </button>
-        </nav>
-        {view === "options" && <OptionsDashboard />}
-        {view === "bounce" && (
-          <>
         <header className="hero card">
           <p className="eyebrow">Trading Dashboard</p>
           <h1>Top Losers Bounce Finder</h1>
           <p className="sub">
             A rules-based screen that finds S&amp;P 500 stocks pulling back
             hard while still in an uptrend, with a backtest you can rerun.
+            The QQQ 1m options paper bot is on this same page.
           </p>
           <div className="pill-row">
             <span className="pill">React UI</span>
             <span className="pill">Python + yfinance</span>
             <span className="pill">Pullback Rules</span>
+            <span className="pill">QQQ options paper</span>
           </div>
         </header>
+
+        <OptionsDashboard embedded />
 
         {status === "loading" && <section className="card">Loading data...</section>}
 
@@ -414,8 +394,6 @@ function App() {
               </article>
             </section>
 
-          </>
-        )}
           </>
         )}
       </main>

@@ -25,7 +25,7 @@ const formatWhen = (iso) => {
   return d.toLocaleString();
 };
 
-function OptionsDashboard() {
+function OptionsDashboard({ embedded = false }) {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -74,6 +74,22 @@ function OptionsDashboard() {
 
   return (
     <>
+      {embedded ? (
+        <section className="card options-embed-head">
+          <div className="table-head">
+            <h3>QQQ Options (paper)</h3>
+            <p>{updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Live P/L and positions"}</p>
+          </div>
+          <div className="pill-row">
+            <span className={`pill ${open ? "pill-live" : ""}`}>{open ? "RTH open" : "Session closed"}</span>
+            <span className="pill">Paper {data?.account?.accountNumber || "—"}</span>
+            <span className="pill">QQQ {data?.qqqPrice != null ? money(data.qqqPrice, 2) : "—"}</span>
+            <span className={`pill ${halted ? "pill-halt" : ""}`}>
+              {halted ? "Halted after TP" : `Size ${data?.bot?.size ?? 1}`}
+            </span>
+          </div>
+        </section>
+      ) : (
       <header className="hero card">
         <p className="eyebrow">Paper trading · QQQ 1m EMA</p>
         <h1>QQQ Options Desk</h1>
@@ -93,6 +109,7 @@ function OptionsDashboard() {
           <p className="chart-caption">Updated {updatedAt.toLocaleTimeString()}</p>
         )}
       </header>
+      )}
 
       {status === "loading" && <section className="card">Loading paper account…</section>}
       {status === "error" && (

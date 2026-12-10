@@ -14,6 +14,10 @@ cp .env.example .env   # fill ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER=tr
 
 # after a $100 take-profit the bot halts; start entries again with:
 .venv/bin/python -m options_bot --resume
+
+# optional local UI (bounce finder + QQQ options P/L on one page)
+.venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000
+# cd ui && npm install && npm run dev  → http://localhost:5173
 ```
 
 ## Security First

@@ -55,13 +55,13 @@ Underlying: **QQQ**. Bars: **1-minute**, regular session only (`09:30–16:00` A
 5. **Supertrend exits only:** long calls exit on a bearish flip or 1m low tagging Supertrend lower/support; long puts exit on a bullish flip or 1m high tagging Supertrend high.
 6. **One open options position at a time.** Regular hours only. 0DTE skipped after `15:00` ET.
 
-## Optional local React P/L page
+## Optional local React page
 
-Laptop-only, not required to trade. Do not deploy it.
+Laptop-only, not required to trade. Do not deploy it. The QQQ options P/L and live positions sit on the **Bounce Finder** dashboard.
 
 ```bash
 .venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000
 cd ui && npm install && npm run dev
 ```
 
-Open http://localhost:5173 (QQQ Options tab).
+Open http://localhost:5173.

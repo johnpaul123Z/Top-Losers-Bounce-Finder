@@ -4,6 +4,10 @@
   overflow: hidden;
 }
 
+.options-embed-head {
+  margin-top: 1rem;
+}
+
 .top-nav {
   display: flex;
   gap: 0.5rem;
