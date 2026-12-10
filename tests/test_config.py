@@ -1,6 +1,16 @@
 from options_bot.config import load_config
 
 
+def test_env_paths_override_yaml(monkeypatch, tmp_path):
+    state = tmp_path / "state.json"
+    log = tmp_path / "bot.log"
+    monkeypatch.setenv("OPTIONS_BOT_STATE_PATH", str(state))
+    monkeypatch.setenv("OPTIONS_BOT_LOG_PATH", str(log))
+    cfg = load_config()
+    assert cfg.state_path == str(state)
+    assert cfg.log_path == str(log)
+
+
 def test_yaml_defaults_include_otm_puts():
     cfg = load_config()
     assert cfg.underlying == "QQQ"

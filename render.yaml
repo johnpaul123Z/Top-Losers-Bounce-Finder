@@ -12,6 +12,8 @@ services:
         sync: false
       - key: ALPACA_BASE_URL
         value: https://paper-api.alpaca.markets
+      - key: ALPACA_PAPER
+        value: "true"
       - key: DASHBOARD_TOKEN
         sync: false
       - key: DASHBOARD_USERNAME
@@ -20,6 +22,39 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         value: "*"
+
+  # Paper-only QQQ 1m options bot. Stays up overnight; holds when RTH is closed.
+  # Reuses Alpaca keys from ai-bounce-finder. Apply this Blueprint (or merge to
+  # the branch Render deploys) so the worker exists before the next session.
+  - type: worker
+    name: qqq-options-paper-bot
+    env: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m options_bot
+    disk:
+      name: qqq-options-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ALPACA_API_KEY
+        fromService:
+          type: web
+          name: ai-bounce-finder
+          envVarKey: ALPACA_API_KEY
+      - key: ALPACA_API_SECRET
+        fromService:
+          type: web
+          name: ai-bounce-finder
+          envVarKey: ALPACA_API_SECRET
+      - key: ALPACA_BASE_URL
+        value: https://paper-api.alpaca.markets
+      - key: ALPACA_PAPER
+        value: "true"
+      - key: OPTIONS_BOT_STATE_PATH
+        value: /data/options_bot_state.json
+      - key: OPTIONS_BOT_LOG_PATH
+        value: /data/options_bot.log
 
   # 9:31 AM ET while the US is on standard time (8:31 AM CT). One minute after the bell.
   - type: cron

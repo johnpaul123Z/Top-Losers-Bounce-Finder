@@ -1,6 +1,8 @@
 # QQQ options bot (Alpaca paper only)
 
-1-minute QQQ EMA / Supertrend options bot. **Paper trading only.** Live trading is hard-disabled. Run this on your laptop. There is no hosted dashboard.
+1-minute QQQ EMA / Supertrend options bot. **Paper trading only.** Live trading is hard-disabled.
+
+Run it on your laptop **or** as the Render worker `qqq-options-paper-bot` in `render.yaml` (apply the Blueprint so that worker exists).
 
 ## Risk warning
 
@@ -57,7 +59,7 @@ Underlying: **QQQ**. Bars: **1-minute**, regular session only (`09:30–16:00` A
 
 ## Optional local React page
 
-Laptop-only, not required to trade. Do not deploy it. Open the **QQQ Options** tab for paper P/L and live positions.
+Optional. Open the **QQQ Options** tab for paper P/L and live positions. On Render, the same UI is served by `ai-bounce-finder`.
 
 ```bash
 .venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000

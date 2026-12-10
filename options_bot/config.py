@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
@@ -57,10 +58,20 @@ def _coerce(field_type: Any, value: Any) -> Any:
     return value
 
 
+def _apply_env_paths(cfg: BotConfig) -> None:
+    state_path = os.getenv("OPTIONS_BOT_STATE_PATH", "").strip()
+    log_path = os.getenv("OPTIONS_BOT_LOG_PATH", "").strip()
+    if state_path:
+        cfg.state_path = state_path
+    if log_path:
+        cfg.log_path = log_path
+
+
 def load_config(path: str | Path | None = None) -> BotConfig:
     cfg = BotConfig()
     config_path = Path(path) if path else DEFAULT_CONFIG_PATH
     if not config_path.exists():
+        _apply_env_paths(cfg)
         return cfg
     raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     if not isinstance(raw, dict):
@@ -83,6 +94,7 @@ def load_config(path: str | Path | None = None) -> BotConfig:
         if mode not in {"atm", "otm"}:
             raise ValueError(f"{mode_name} must be 'atm' or 'otm'")
     cfg.otm_steps = max(1, int(cfg.otm_steps))
+    _apply_env_paths(cfg)
     return cfg
 
 
