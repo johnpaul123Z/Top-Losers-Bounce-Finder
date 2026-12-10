@@ -41,16 +41,6 @@
   color: #fecaca;
 }
 
-.signal-list {
-  max-height: 22rem;
-  overflow: auto;
-  font-size: 0.85rem;
-}
-
-.signal-list li {
-  margin-bottom: 0.55rem;
-}
-
 .bg-glow {
   position: fixed;
   width: 28rem;

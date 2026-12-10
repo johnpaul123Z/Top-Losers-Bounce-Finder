@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 const DASHBOARD_TOKEN = import.meta.env.VITE_DASHBOARD_TOKEN ?? "";
@@ -65,10 +65,6 @@ function OptionsDashboard({ embedded = false }) {
 
   const positions = data?.positions ?? [];
   const fills = data?.recentFills ?? [];
-  const signals = useMemo(
-    () => (data?.signals ?? []).filter((s) => s.event).slice(0, 12),
-    [data?.signals],
-  );
   const open = Boolean(data?.clock?.isOpen && data?.clock?.regularHours);
   const halted = Boolean(data?.bot?.profitsSecured);
 
@@ -142,21 +138,6 @@ function OptionsDashboard({ embedded = false }) {
             </article>
           </section>
 
-          <section className="grid stats">
-            <article className="card stat">
-              <p>Equity</p>
-              <h2>{money(data.account?.equity)}</h2>
-            </article>
-            <article className="card stat">
-              <p>Cash</p>
-              <h2>{money(data.account?.cash)}</h2>
-            </article>
-            <article className="card stat">
-              <p>Options buying power</p>
-              <h2>{money(data.account?.optionsBuyingPower)}</h2>
-            </article>
-          </section>
-
           <section className="grid split">
             <article className="card">
               <div className="table-head">
@@ -227,55 +208,41 @@ function OptionsDashboard({ embedded = false }) {
             </article>
           </section>
 
-          <section className="grid split">
+          <section className="grid">
             <article className="card">
-              <div className="table-head">
-                <h3>Recent option fills</h3>
-                <p>{data.summary?.closedTrades ?? 0} closed · {data.summary?.wins ?? 0}W / {data.summary?.losses ?? 0}L</p>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
+            <div className="table-head">
+              <h3>Recent option fills</h3>
+              <p>{data.summary?.closedTrades ?? 0} closed · {data.summary?.wins ?? 0}W / {data.summary?.losses ?? 0}L</p>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Side</th>
+                    <th>Contract</th>
+                    <th>Qty</th>
+                    <th>Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fills.length === 0 && (
                     <tr>
-                      <th>When</th>
-                      <th>Side</th>
-                      <th>Contract</th>
-                      <th>Qty</th>
-                      <th>Price</th>
+                      <td colSpan={5}>No option fills yet on this paper account.</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {fills.length === 0 && (
-                      <tr>
-                        <td colSpan={5}>No option fills yet on this paper account.</td>
-                      </tr>
-                    )}
-                    {fills.map((f) => (
-                      <tr key={f.id}>
-                        <td>{formatWhen(f.filledAt)}</td>
-                        <td className={f.side === "buy" ? "up" : "down"}>{f.side}</td>
-                        <td className="mono">{f.symbol}</td>
-                        <td>{Number(f.qty).toFixed(0)}</td>
-                        <td>{money(f.price, 2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </article>
-
-            <article className="card">
-              <h3>Latest signals</h3>
-              <ul className="signal-list">
-                {signals.length === 0 && <li>No bot log yet. Run <code>python -m options_bot</code>.</li>}
-                {signals.map((s, i) => (
-                  <li key={`${s.ts || i}-${s.event}`}>
-                    <span className="mono">{s.event}</span>
-                    {s.action ? ` · ${s.action}` : ""}
-                    {s.reason ? ` — ${s.reason}` : s.message ? ` — ${s.message}` : ""}
-                  </li>
-                ))}
-              </ul>
+                  )}
+                  {fills.map((f) => (
+                    <tr key={f.id}>
+                      <td>{formatWhen(f.filledAt)}</td>
+                      <td className={f.side === "buy" ? "up" : "down"}>{f.side}</td>
+                      <td className="mono">{f.symbol}</td>
+                      <td>{Number(f.qty).toFixed(0)}</td>
+                      <td>{money(f.price, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             </article>
           </section>
         </>
