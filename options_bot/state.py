@@ -19,6 +19,8 @@ class BotState:
     last_bar_ts: Optional[str] = None
     position: Optional[dict[str, Any]] = None
     last_trade: Optional[dict[str, Any]] = None
+    profits_secured: bool = False
+    halted_at: Optional[str] = None
     updated_at: Optional[str] = None
 
     def open_position(self) -> Optional[OpenPosition]:
@@ -57,6 +59,8 @@ def load_state(path: str | Path, starting_size: int = 1) -> BotState:
         last_bar_ts=raw.get("last_bar_ts"),
         position=raw.get("position"),
         last_trade=raw.get("last_trade"),
+        profits_secured=bool(raw.get("profits_secured")),
+        halted_at=raw.get("halted_at"),
         updated_at=raw.get("updated_at"),
     )
 

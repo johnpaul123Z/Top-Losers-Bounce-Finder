@@ -81,6 +81,7 @@ class OptionsBot:
             size=self.state.size,
             cfg=self.cfg,
             allow_exits=not just_entered,
+            profits_secured=bool(self.state.profits_secured and self.cfg.halt_after_take_profit),
         )
         log_event(
             logger,
@@ -107,6 +108,7 @@ class OptionsBot:
         if decision.action == "take_profit":
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=True)
+            self._secure_profits(pnl, reason=decision.reason)
             if bar_ts:
                 self.state.last_bar_ts = bar_ts
             self.persist()
@@ -114,6 +116,8 @@ class OptionsBot:
         if decision.action == "supertrend_exit":
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
+            if pnl is not None and pnl >= self.cfg.take_profit_dollars:
+                self._secure_profits(pnl, reason=decision.reason)
             if bar_ts:
                 self.state.last_bar_ts = bar_ts
             self.persist()
@@ -132,7 +136,15 @@ class OptionsBot:
     def _apply_pnl(self, pnl: Optional[float], *, hit_take_profit: bool) -> None:
         old = self.state.size
         if pnl is None:
-            log_event(logger, "size_step", old=old, new=old, reason="pnl unknown; size unchanged")
+            if hit_take_profit:
+                self.state.size = self.cfg.starting_contracts
+            log_event(
+                logger,
+                "size_step",
+                old=old,
+                new=self.state.size,
+                reason="pnl unknown; size reset on take-profit" if hit_take_profit else "pnl unknown; size unchanged",
+            )
             return
         forced_tp = hit_take_profit or pnl >= self.cfg.take_profit_dollars
         new = size_after_pnl(
@@ -155,8 +167,31 @@ class OptionsBot:
             last_was_loss=pnl < 0,
         )
 
+    def _secure_profits(self, pnl: Optional[float], *, reason: str) -> None:
+        if not self.cfg.halt_after_take_profit:
+            return
+        self.state.profits_secured = True
+        self.state.halted_at = datetime.now(timezone.utc).isoformat()
+        log_event(
+            logger,
+            "halt",
+            reason="profits secured; stopped trading",
+            pnl=pnl,
+            exit_reason=reason,
+        )
+
+    def resume(self) -> None:
+        self.state.profits_secured = False
+        self.state.halted_at = None
+        self.state.size = self.cfg.starting_contracts
+        log_event(logger, "resume", reason="halt cleared; entries allowed again")
+        self.persist()
+
     def _open(self, option_type: str, qty: int, *, reason: str, bar_ts: Optional[str]) -> None:
         qty = self.cfg.clamp_qty(qty)
+        if self.state.profits_secured and self.cfg.halt_after_take_profit:
+            log_event(logger, "skip_entry", reason="profits secured; stopped trading", option_type=option_type)
+            return
         if self.state.open_position() is not None:
             log_event(logger, "skip_entry", reason="already have one open options position", option_type=option_type)
             return
@@ -392,6 +427,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dry-run", action="store_true", help="Log intended orders; do not submit")
     parser.add_argument("--paper-check", action="store_true", help="Connect to Alpaca paper and print account/contracts")
     parser.add_argument("--simulate", action="store_true", help="Run the signal engine on synthetic bars (no Alpaca)")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Clear the post-take-profit halt so the bot can enter again",
+    )
     return parser
 
 
@@ -413,6 +453,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.paper_check:
         return paper_check(cfg)
     bot = OptionsBot(cfg, dry_run=bool(args.dry_run))
+    if args.resume:
+        bot.resume()
+        if not args.once:
+            return 0
     if args.once:
         bot.step_once()
         return 0

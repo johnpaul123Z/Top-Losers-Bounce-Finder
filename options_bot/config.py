@@ -16,6 +16,7 @@ class BotConfig:
     supertrend_atr_period: int = 10
     supertrend_multiplier: float = 3.0
     take_profit_dollars: float = 100.0
+    halt_after_take_profit: bool = True
     starting_contracts: int = 1
     max_contracts: int = 8
     require_supertrend_agree_on_entry: bool = False

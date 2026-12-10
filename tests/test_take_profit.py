@@ -61,3 +61,37 @@ def test_take_profit_beats_ema_down_cross():
         ema=100.0,
     )
     assert decision.action == "take_profit"
+
+
+def test_no_new_entries_after_profits_secured():
+    decision = _eval(
+        position=None,
+        prev_close=99.0,
+        close=101.0,
+        prev_ema=100.0,
+        ema=100.0,
+        profits_secured=True,
+    )
+    assert decision.action == "hold"
+    assert "profits secured" in decision.reason
+
+
+def test_halt_does_not_block_take_profit_exit():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
+    decision = _eval(position=pos, mark=3.00, profits_secured=True)
+    assert decision.action == "take_profit"
+
+
+def test_halt_blocks_losing_call_flip():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
+    decision = _eval(
+        position=pos,
+        mark=1.40,
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        st_lower=90.0,
+        profits_secured=True,
+    )
+    assert decision.action != "flip_to_puts"

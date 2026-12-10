@@ -64,12 +64,14 @@ def evaluate(
     size: int,
     cfg: BotConfig,
     allow_exits: bool = True,
+    profits_secured: bool = False,
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
     Entry: EMA close cross above 200 EMA → buy near-term ATM calls (size).
     Losing call + EMA cross down → exit and buy doubled 1-strike OTM puts.
     Supertrend is an exit, not an entry filter, unless require_supertrend_agree_on_entry.
+    After a $100 take-profit, profits_secured stops new entries (and reverses).
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     st_flip = _st_flip(prev_st_direction, st_direction)
@@ -86,6 +88,7 @@ def evaluate(
         "st_tag_lower": tag_lower,
         "st_tag_high": tag_high,
         "size": size,
+        "profits_secured": profits_secured,
     }
 
     pnl: Optional[float] = None
@@ -109,40 +112,41 @@ def evaluate(
                 signals=signals,
             )
 
-        if position.option_type == "call" and losing and cross == "below":
-            next_qty = size_after_pnl(
-                position.qty,
-                pnl or 0.0,
-                take_profit_dollars=cfg.take_profit_dollars,
-                starting_contracts=cfg.starting_contracts,
-                max_contracts=cfg.max_contracts,
-            )
-            return Decision(
-                action="flip_to_puts",
-                reason=(
-                    "losing call and 1m close crossed down through 200 EMA; "
-                    f"reverse into {next_qty} OTM put(s) (martingale double, 1-strike OTM)"
-                ),
-                qty=next_qty,
-                option_type="put",
-                signals=signals,
-            )
+        if not profits_secured:
+            if position.option_type == "call" and losing and cross == "below":
+                next_qty = size_after_pnl(
+                    position.qty,
+                    pnl or 0.0,
+                    take_profit_dollars=cfg.take_profit_dollars,
+                    starting_contracts=cfg.starting_contracts,
+                    max_contracts=cfg.max_contracts,
+                )
+                return Decision(
+                    action="flip_to_puts",
+                    reason=(
+                        "losing call and 1m close crossed down through 200 EMA; "
+                        f"reverse into {next_qty} OTM put(s) (martingale double, 1-strike OTM)"
+                    ),
+                    qty=next_qty,
+                    option_type="put",
+                    signals=signals,
+                )
 
-        if position.option_type == "put" and losing and cross == "above":
-            next_qty = size_after_pnl(
-                position.qty,
-                pnl or 0.0,
-                take_profit_dollars=cfg.take_profit_dollars,
-                starting_contracts=cfg.starting_contracts,
-                max_contracts=cfg.max_contracts,
-            )
-            return Decision(
-                action="flip_to_calls",
-                reason="losing put and 1m close crossed up through 200 EMA; reverse into doubled calls",
-                qty=next_qty,
-                option_type="call",
-                signals=signals,
-            )
+            if position.option_type == "put" and losing and cross == "above":
+                next_qty = size_after_pnl(
+                    position.qty,
+                    pnl or 0.0,
+                    take_profit_dollars=cfg.take_profit_dollars,
+                    starting_contracts=cfg.starting_contracts,
+                    max_contracts=cfg.max_contracts,
+                )
+                return Decision(
+                    action="flip_to_calls",
+                    reason="losing put and 1m close crossed up through 200 EMA; reverse into doubled calls",
+                    qty=next_qty,
+                    option_type="call",
+                    signals=signals,
+                )
 
         if position.option_type == "call" and (st_flip == "bearish" or tag_lower):
             why = "Supertrend flipped bearish" if st_flip == "bearish" else "price tagged Supertrend lower/support"
@@ -168,6 +172,13 @@ def evaluate(
 
     if position is not None:
         return Decision(action="hold", reason="in position; exits skipped this bar", signals=signals)
+
+    if profits_secured:
+        return Decision(
+            action="hold",
+            reason="profits secured; stopped trading until --resume",
+            signals=signals,
+        )
 
     if cross == "above":
         if cfg.require_supertrend_agree_on_entry and not st_bullish:

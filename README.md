@@ -13,6 +13,8 @@ This repo also includes a **QQQ 1-minute EMA / Supertrend options bot** (`option
 .venv/bin/python -m options_bot --paper-check
 .venv/bin/python -m options_bot --once --dry-run
 .venv/bin/python -m options_bot
+# after a $100 take-profit the bot stops; resume with:
+.venv/bin/python -m options_bot --resume
 ```
 
 ## Security First
