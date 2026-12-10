@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from options_bot.strategy import OpenPosition
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@dataclass
+class BotState:
+    size: int = 1
+    last_bar_ts: Optional[str] = None
+    position: Optional[dict[str, Any]] = None
+    last_trade: Optional[dict[str, Any]] = None
+    updated_at: Optional[str] = None
+
+    def open_position(self) -> Optional[OpenPosition]:
+        if not self.position:
+            return None
+        return OpenPosition(
+            option_type=str(self.position.get("option_type") or ""),
+            qty=int(self.position.get("qty") or 0),
+            entry_price=float(self.position.get("entry_price") or 0.0),
+            symbol=str(self.position.get("symbol") or ""),
+        )
+
+    def set_position(self, pos: Optional[OpenPosition], extra: Optional[dict[str, Any]] = None) -> None:
+        if pos is None:
+            self.position = None
+        else:
+            payload = {
+                "option_type": pos.option_type,
+                "qty": pos.qty,
+                "entry_price": pos.entry_price,
+                "symbol": pos.symbol,
+            }
+            if extra:
+                payload.update(extra)
+            self.position = payload
+        self.updated_at = _now_iso()
+
+
+def load_state(path: str | Path, starting_size: int = 1) -> BotState:
+    state_path = Path(path)
+    if not state_path.exists():
+        return BotState(size=starting_size, updated_at=_now_iso())
+    raw = json.loads(state_path.read_text(encoding="utf-8"))
+    return BotState(
+        size=int(raw.get("size") or starting_size),
+        last_bar_ts=raw.get("last_bar_ts"),
+        position=raw.get("position"),
+        last_trade=raw.get("last_trade"),
+        updated_at=raw.get("updated_at"),
+    )
+
+
+def save_state(path: str | Path, state: BotState) -> None:
+    state_path = Path(path)
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state.updated_at = _now_iso()
+    state_path.write_text(json.dumps(asdict(state), indent=2, default=str) + "\n", encoding="utf-8")

@@ -2,6 +2,19 @@
 
 Rules-based screen for S&P 500 stocks that drop hard while still in an uptrend. It can place paper trades via Alpaca and ships with a backtest.
 
+This repo also includes a **QQQ 1-minute EMA / Supertrend options bot** (`options_bot/`). It is **Alpaca paper trading only**. See [options_bot/README.md](options_bot/README.md) for full rules. Martingale sizing can blow an account; live trading is disabled.
+
+```bash
+# no Alpaca keys needed
+.venv/bin/python -m options_bot --simulate
+.venv/bin/python -m pytest tests/ -q
+
+# paper account (ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER=true)
+.venv/bin/python -m options_bot --paper-check
+.venv/bin/python -m options_bot --once --dry-run
+.venv/bin/python -m options_bot
+```
+
 ## Security First
 
 - Never commit `.env`.

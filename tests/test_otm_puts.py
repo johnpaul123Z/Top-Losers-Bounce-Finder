@@ -1,0 +1,75 @@
+from options_bot.config import BotConfig
+from options_bot.contracts import nearest_atm, otm_call_strike, otm_put_strike, pick_strike
+from options_bot.strategy import OpenPosition, evaluate
+
+
+STRIKES = [98.0, 99.0, 100.0, 101.0, 102.0]
+
+
+def test_atm_vs_first_otm():
+    spot = 100.0
+    assert nearest_atm(STRIKES, spot) == 100.0
+    assert otm_call_strike(STRIKES, spot, steps=1) == 101.0
+    assert otm_put_strike(STRIKES, spot, steps=1) == 99.0
+    assert otm_put_strike(STRIKES, spot, steps=2) == 98.0
+
+
+def test_pick_strike_modes():
+    spot = 100.4
+    assert pick_strike(STRIKES, spot, "call", mode="atm") == 100.0
+    assert pick_strike(STRIKES, spot, "call", mode="otm") == 101.0
+    assert pick_strike(STRIKES, spot, "put", mode="otm") == 100.0
+    assert pick_strike(STRIKES, 100.0, "put", mode="otm") == 99.0
+
+
+def test_losing_call_flips_to_two_otm_puts():
+    cfg = BotConfig()
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.00, symbol="QQQcall")
+    decision = evaluate(
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        low=98.8,
+        high=101.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=pos,
+        mark=1.40,
+        size=1,
+        cfg=cfg,
+    )
+    assert decision.action == "flip_to_puts"
+    assert decision.option_type == "put"
+    assert decision.qty == 2
+    assert "OTM" in decision.reason
+
+
+def test_winning_call_does_not_flip_on_ema_down():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
+    decision = evaluate(
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        low=98.8,
+        high=101.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=pos,
+        mark=2.50,
+        size=1,
+        cfg=BotConfig(),
+    )
+    assert decision.action != "flip_to_puts"
+
+
+def test_default_config_puts_are_otm():
+    cfg = BotConfig()
+    assert cfg.call_strike_mode == "atm"
+    assert cfg.put_strike_mode == "otm"
+    assert cfg.otm_steps == 1

@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+DEFAULT_CONFIG_PATH = Path(__file__).with_name("config.yaml")
+
+
+@dataclass
+class BotConfig:
+    underlying: str = "QQQ"
+    ema_length: int = 200
+    supertrend_atr_period: int = 10
+    supertrend_multiplier: float = 3.0
+    take_profit_dollars: float = 100.0
+    starting_contracts: int = 1
+    max_contracts: int = 8
+    require_supertrend_agree_on_entry: bool = False
+    option_multiplier: int = 100
+    poll_seconds: float = 5.0
+    max_dte: int = 10
+    zero_dte_cutoff_et: str = "15:00"
+    session_start_et: str = "09:30"
+    session_end_et: str = "16:00"
+    bar_lookback_minutes: int = 500
+    # Calls on the EMA-up entry: nearest ATM. Losing-call reverse buys 2 OTM puts.
+    call_strike_mode: str = "atm"
+    put_strike_mode: str = "otm"
+    otm_steps: int = 1
+    state_path: str = "data/options_bot_state.json"
+    log_path: str = "data/options_bot.log"
+
+    def clamp_qty(self, qty: int) -> int:
+        return max(self.starting_contracts, min(int(qty), self.max_contracts))
+
+
+def _coerce(field_type: Any, value: Any) -> Any:
+    if value is None:
+        return value
+    origin = getattr(field_type, "__origin__", None)
+    if origin is not None:
+        return value
+    if field_type is bool:
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in {"1", "true", "yes", "on"}
+    if field_type is int:
+        return int(value)
+    if field_type is float:
+        return float(value)
+    if field_type is str:
+        return str(value)
+    return value
+
+
+def load_config(path: str | Path | None = None) -> BotConfig:
+    cfg = BotConfig()
+    config_path = Path(path) if path else DEFAULT_CONFIG_PATH
+    if not config_path.exists():
+        return cfg
+    raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"Config file must be a mapping: {config_path}")
+    allowed = {f.name: f.type for f in fields(BotConfig)}
+    updates: dict[str, Any] = {}
+    for key, value in raw.items():
+        if key not in allowed:
+            continue
+        updates[key] = _coerce(allowed[key], value)
+    for key, value in updates.items():
+        setattr(cfg, key, value)
+    if cfg.max_contracts < cfg.starting_contracts:
+        raise ValueError("max_contracts must be >= starting_contracts")
+    if cfg.starting_contracts < 1:
+        raise ValueError("starting_contracts must be >= 1")
+    cfg.call_strike_mode = str(cfg.call_strike_mode or "atm").lower()
+    cfg.put_strike_mode = str(cfg.put_strike_mode or "otm").lower()
+    for mode_name, mode in (("call_strike_mode", cfg.call_strike_mode), ("put_strike_mode", cfg.put_strike_mode)):
+        if mode not in {"atm", "otm"}:
+            raise ValueError(f"{mode_name} must be 'atm' or 'otm'")
+    cfg.otm_steps = max(1, int(cfg.otm_steps))
+    return cfg
+
+
+def config_dict(cfg: BotConfig) -> dict[str, Any]:
+    return asdict(cfg)
