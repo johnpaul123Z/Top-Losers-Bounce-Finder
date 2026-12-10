@@ -15,6 +15,11 @@ This repo also includes a **QQQ 1-minute EMA / Supertrend options bot** (`option
 .venv/bin/python -m options_bot
 # after a $100 take-profit the bot stops; resume with:
 .venv/bin/python -m options_bot --resume
+
+# laptop dashboard (local only — API + React)
+.venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000
+# then: cd ui && npm install && npm run dev
+# open http://localhost:5173  (QQQ Options tab)
 ```
 
 ## Security First

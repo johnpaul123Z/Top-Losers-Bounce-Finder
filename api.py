@@ -6,14 +6,13 @@ from pathlib import Path
 from typing import Optional
 import json
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from alpaca_reporting import export_trades_json
-from main import build_rankings, export_json
-from trade_top_pick import get_trading_client
+load_dotenv()
 
 app = FastAPI(title="AI Bounce Finder API", version="1.0.0")
 
@@ -112,6 +111,8 @@ def _cache_is_for_today(payload: dict) -> bool:
 
 
 def _rebuild_results_cache() -> dict:
+    from main import build_rankings, export_json
+
     ranked = build_rankings(top_n=50)
     if ranked.empty:
         payload = empty_results_payload()
@@ -147,9 +148,22 @@ def refresh_results(_: None = Depends(require_dashboard_token)) -> dict:
 
 @app.get("/api/trades")
 def get_trades(_: None = Depends(require_dashboard_token)) -> dict:
+    from alpaca_reporting import export_trades_json
+    from trade_top_pick import get_trading_client
+
     client = get_trading_client()
     # Use temp path to avoid exposing data as public static files.
     return export_trades_json(client, output_path="data/trades.cache.json")
+
+
+@app.get("/api/options-bot")
+def get_options_bot(_: None = Depends(require_dashboard_token)) -> dict:
+    from options_bot.dashboard import build_options_snapshot
+
+    try:
+        return build_options_snapshot()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 class TradeRequest(BaseModel):
@@ -159,6 +173,11 @@ class TradeRequest(BaseModel):
 
 @app.post("/api/trade-now")
 def trade_now(req: TradeRequest, _: None = Depends(require_dashboard_token)) -> dict:
+    from alpaca.trading.enums import OrderSide, TimeInForce
+    from alpaca.trading.requests import MarketOrderRequest
+    from main import build_rankings
+    from trade_top_pick import get_trading_client
+
     ranked = build_rankings(top_n=50)
     if ranked.empty:
         raise HTTPException(status_code=400, detail="No stock meets the pullback rule today.")
@@ -168,8 +187,6 @@ def trade_now(req: TradeRequest, _: None = Depends(require_dashboard_token)) -> 
     drop20 = float(top["Drop20"])
 
     client = get_trading_client()
-    from alpaca.trading.enums import OrderSide, TimeInForce
-    from alpaca.trading.requests import MarketOrderRequest
 
     order = client.submit_order(
         MarketOrderRequest(

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import re
+from datetime import date
 from typing import Iterable, Sequence
+
+OCC_RE = re.compile(r"^([A-Z]+)(\d{6})([CP])(\d{8})$")
 
 
 def _unique_sorted(strikes: Iterable[float]) -> list[float]:
@@ -53,3 +57,36 @@ def pick_strike(
 
 def strike_mode_for(option_type: str, call_mode: str, put_mode: str) -> str:
     return put_mode if option_type.lower() == "put" else call_mode
+
+
+def is_option_symbol(symbol: str) -> bool:
+    compact = str(symbol or "").replace(" ", "").upper()
+    return bool(OCC_RE.match(compact))
+
+
+def parse_occ(symbol: str) -> dict:
+    compact = str(symbol or "").replace(" ", "").upper()
+    match = OCC_RE.match(compact)
+    if not match:
+        return {
+            "symbol": compact,
+            "underlying": compact,
+            "expiration": None,
+            "option_type": None,
+            "strike": None,
+        }
+    root, yymmdd, cp, strike_raw = match.groups()
+    year = 2000 + int(yymmdd[0:2])
+    month = int(yymmdd[2:4])
+    day = int(yymmdd[4:6])
+    try:
+        expiration = date(year, month, day).isoformat()
+    except ValueError:
+        expiration = None
+    return {
+        "symbol": compact,
+        "underlying": root,
+        "expiration": expiration,
+        "option_type": "call" if cp == "C" else "put",
+        "strike": int(strike_raw) / 1000.0,
+    }

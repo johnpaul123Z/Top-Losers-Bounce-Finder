@@ -20,6 +20,33 @@ Underlying: **QQQ**. Bars: **1-minute**, regular session only (`09:30–16:00` A
 6. **One open options position at a time.** Puts are not entered from flat; they are only opened on the losing-call EMA reverse (or a later losing-put reverse back into doubled calls).
 7. **Regular hours only.** No signals or orders outside the RTH window. 0DTE is skipped after `15:00` ET (QQQ options cutoff is 15:30 ET).
 
+## On your laptop (local only)
+
+No cloud deploy. Three terminals in the repo root, after `python3 -m venv .venv` and `.venv/bin/python -m pip install -r requirements.txt`.
+
+Put paper keys in a gitignored `.env` (copy `.env.example`):
+
+```env
+ALPACA_API_KEY=...
+ALPACA_SECRET_KEY=...
+ALPACA_PAPER=true
+ALPACA_BASE_URL=https://paper-api.alpaca.markets
+ALLOWED_ORIGINS=http://localhost:5173
+```
+
+```bash
+# terminal 1 — paper bot (does the trading; regular hours only)
+.venv/bin/python -m options_bot
+
+# terminal 2 — API for the dashboard
+.venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000
+
+# terminal 3 — React UI
+cd ui && npm install && npm run dev
+```
+
+Open **http://localhost:5173**. The **QQQ Options** tab polls live paper positions and P/L every 5 seconds. After a $100 take-profit the bot halts; it does not keep trading.
+
 ## How to run
 
 ```bash
@@ -60,4 +87,4 @@ ALPACA_PAPER=true
 
 Config: `options_bot/config.yaml` (`ema_length`, Supertrend ATR/multiplier, `take_profit_dollars`, `halt_after_take_profit`, `starting_contracts`, `max_contracts`, `call_strike_mode`, `put_strike_mode`, `otm_steps`).
 
-Logs: JSON lines on stdout and `data/options_bot.log` (gitignored). Every signal, fill, PnL, and size step is logged. State (size + open position) is `data/options_bot_state.json`.
+Logs: JSON lines on stdout and `data/options_bot.log` (gitignored). Every signal, fill, PnL, and size step is logged. State (size + open position) is `data/options_bot_state.json`. The React desk is described under **On your laptop** above.
