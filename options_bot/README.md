@@ -57,7 +57,7 @@ Underlying: **QQQ**. Bars: **1-minute**, regular session only (`09:30–16:00` A
 
 ## Optional local React page
 
-Laptop-only, not required to trade. Do not deploy it. The QQQ options P/L and live positions sit on the **Bounce Finder** dashboard.
+Laptop-only, not required to trade. Do not deploy it. Open the **QQQ Options** tab for paper P/L and live positions.
 
 ```bash
 .venv/bin/uvicorn api:app --reload --host 127.0.0.1 --port 8000

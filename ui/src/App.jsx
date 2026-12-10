@@ -73,10 +73,30 @@ const buildRealizedPnlSeries = (orders, fallbackTotalPnl = 0) => {
 };
 
 function App() {
+  const [tab, setTab] = useState(() =>
+    typeof window !== "undefined" && window.location.hash === "#options"
+      ? "options"
+      : "bounce",
+  );
   const [data, setData] = useState(null);
   const [trades, setTrades] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
+
+  const selectTab = (next) => {
+    setTab(next);
+    if (typeof window !== "undefined") {
+      window.location.hash = next === "options" ? "options" : "bounce";
+    }
+  };
+
+  useEffect(() => {
+    const onHash = () => {
+      setTab(window.location.hash === "#options" ? "options" : "bounce");
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -152,23 +172,44 @@ function App() {
       <div className="bg-glow bg-glow-2" />
 
       <main className="container">
+        <nav className="top-nav" role="tablist" aria-label="Dashboard views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "bounce"}
+            className={tab === "bounce" ? "active" : ""}
+            onClick={() => selectTab("bounce")}
+          >
+            Bounce Finder
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "options"}
+            className={tab === "options" ? "active" : ""}
+            onClick={() => selectTab("options")}
+          >
+            QQQ Options
+          </button>
+        </nav>
+
+        {tab === "options" && <OptionsDashboard />}
+
+        {tab === "bounce" && (
+          <>
         <header className="hero card">
           <p className="eyebrow">Trading Dashboard</p>
           <h1>Top Losers Bounce Finder</h1>
           <p className="sub">
             A rules-based screen that finds S&amp;P 500 stocks pulling back
             hard while still in an uptrend, with a backtest you can rerun.
-            The QQQ 1m options paper bot is on this same page.
           </p>
           <div className="pill-row">
             <span className="pill">React UI</span>
             <span className="pill">Python + yfinance</span>
             <span className="pill">Pullback Rules</span>
-            <span className="pill">QQQ options paper</span>
           </div>
         </header>
-
-        <OptionsDashboard embedded />
 
         {status === "loading" && <section className="card">Loading data...</section>}
 
@@ -394,6 +435,8 @@ function App() {
               </article>
             </section>
 
+          </>
+        )}
           </>
         )}
       </main>
