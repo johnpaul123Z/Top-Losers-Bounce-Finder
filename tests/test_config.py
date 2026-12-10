@@ -1,4 +1,23 @@
+from api import should_run_options_bot_in_api
 from options_bot.config import load_config
+
+
+def test_options_bot_stays_off_locally(monkeypatch):
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("OPTIONS_BOT_IN_API", raising=False)
+    assert should_run_options_bot_in_api() is False
+
+
+def test_options_bot_starts_on_render(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("OPTIONS_BOT_IN_API", raising=False)
+    assert should_run_options_bot_in_api() is True
+
+
+def test_options_bot_can_be_forced_off_on_render(monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("OPTIONS_BOT_IN_API", "false")
+    assert should_run_options_bot_in_api() is False
 
 
 def test_env_paths_override_yaml(monkeypatch, tmp_path):

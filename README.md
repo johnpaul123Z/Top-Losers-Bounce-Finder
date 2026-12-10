@@ -87,7 +87,7 @@ This repo includes `render.yaml` with:
 - `ai-bounce-finder-daily-trade` (weekdays at 14:31 UTC = 9:31 AM ET standard time)
 - `ai-bounce-finder-daily-trade-dst` (weekdays at 13:31 UTC = 9:31 AM ET daylight time)
 
-The options worker is **not** created until you apply the Blueprint in the Render dashboard (or auto-sync is on) after this file is on the branch Render deploys (`main`). It reuses `ALPACA_API_KEY` / `ALPACA_API_SECRET` from `ai-bounce-finder`. `ALPACA_PAPER` is forced `true`. State lives on a 1 GB disk at `/data`.
+The paper options bot also starts **inside** the existing `ai-bounce-finder` web service when Render sets `RENDER=true` (Git auto-deploy; no extra Blueprint click). Set `OPTIONS_BOT_IN_API=false` on that web service if you later apply the `qqq-options-paper-bot` worker, so you do not run two bots. `ALPACA_PAPER` stays `true`. Live trading is disabled.
 
 Render cron is UTC and cannot follow US daylight saving by itself. Both jobs run every weekday. Each invocation buys only when the market is open and no buy has been placed yet that market day, so the early run is a no-op and the later run places the single ~$5,000 order at the open. It buys only when a stock meets the pullback rule above, and holds up to 15 market days.
 

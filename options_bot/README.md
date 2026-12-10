@@ -2,7 +2,7 @@
 
 1-minute QQQ EMA / Supertrend options bot. **Paper trading only.** Live trading is hard-disabled.
 
-Run it on your laptop **or** as the Render worker `qqq-options-paper-bot` in `render.yaml` (apply the Blueprint so that worker exists).
+Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service starts the paper bot automatically (`RENDER=true`). Optional worker `qqq-options-paper-bot` is in `render.yaml` if you apply the Blueprint; then set `OPTIONS_BOT_IN_API=false` on the web service so only one bot runs.
 
 ## Risk warning
 

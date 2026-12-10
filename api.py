@@ -1,6 +1,8 @@
 import os
 import secrets
+import threading
 from base64 import b64decode
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -14,7 +16,39 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-app = FastAPI(title="AI Bounce Finder API", version="1.0.0")
+
+def should_run_options_bot_in_api() -> bool:
+    """On Render the existing web service is what actually deploys; start the paper bot there."""
+    flag = os.getenv("OPTIONS_BOT_IN_API", "").strip().lower()
+    if flag in {"0", "false", "no", "off"}:
+        return False
+    if flag in {"1", "true", "yes", "on"}:
+        return True
+    return os.getenv("RENDER", "").lower() == "true"
+
+
+def start_options_bot_background() -> None:
+    from options_bot.bot import OptionsBot
+    from options_bot.config import load_config
+    from options_bot.logging_utils import setup_logging
+
+    cfg = load_config()
+    setup_logging(cfg.log_path)
+    OptionsBot(cfg).run_forever()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if should_run_options_bot_in_api():
+        threading.Thread(
+            target=start_options_bot_background,
+            name="qqq-options-paper-bot",
+            daemon=True,
+        ).start()
+    yield
+
+
+app = FastAPI(title="AI Bounce Finder API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
