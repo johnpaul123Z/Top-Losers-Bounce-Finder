@@ -1,7 +1,7 @@
 .page {
   min-height: 100vh;
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
 .options-embed-head {
@@ -9,24 +9,34 @@
 }
 
 .top-nav {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+  padding: 0.35rem;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(2, 8, 23, 0.35);
 }
 
 .top-nav button {
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid transparent;
+  background: transparent;
   color: #cbd5e1;
-  border-radius: 999px;
-  padding: 0.4rem 0.9rem;
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
   cursor: pointer;
   font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .top-nav button.active {
-  background: rgba(34, 197, 94, 0.18);
+  background: rgba(34, 197, 94, 0.22);
   border-color: rgba(34, 197, 94, 0.55);
   color: #ecfdf5;
 }

@@ -203,6 +203,7 @@ function App() {
           <p className="sub">
             A rules-based screen that finds S&amp;P 500 stocks pulling back
             hard while still in an uptrend, with a backtest you can rerun.
+            The QQQ paper options desk is the other tab at the top.
           </p>
           <div className="pill-row">
             <span className="pill">React UI</span>
