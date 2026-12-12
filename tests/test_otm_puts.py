@@ -11,6 +11,7 @@ def test_atm_vs_first_otm():
     assert nearest_atm(STRIKES, spot) == 100.0
     assert otm_call_strike(STRIKES, spot, steps=1) == 101.0
     assert otm_put_strike(STRIKES, spot, steps=1) == 99.0
+    assert otm_call_strike(STRIKES, spot, steps=2) == 102.0
     assert otm_put_strike(STRIKES, spot, steps=2) == 98.0
 
 
@@ -20,6 +21,8 @@ def test_pick_strike_modes():
     assert pick_strike(STRIKES, spot, "call", mode="otm") == 101.0
     assert pick_strike(STRIKES, spot, "put", mode="otm") == 100.0
     assert pick_strike(STRIKES, 100.0, "put", mode="otm") == 99.0
+    assert pick_strike(STRIKES, 100.0, "call", mode="otm", otm_steps=2) == 102.0
+    assert pick_strike(STRIKES, 100.0, "put", mode="otm", otm_steps=2) == 98.0
 
 
 def test_losing_call_flips_to_two_otm_puts():
@@ -68,8 +71,8 @@ def test_winning_call_does_not_flip_on_ema_down():
     assert decision.action == "hold"
 
 
-def test_default_config_puts_are_otm():
+def test_default_config_is_two_strike_otm():
     cfg = BotConfig()
-    assert cfg.call_strike_mode == "atm"
+    assert cfg.call_strike_mode == "otm"
     assert cfg.put_strike_mode == "otm"
-    assert cfg.otm_steps == 1
+    assert cfg.otm_steps == 2

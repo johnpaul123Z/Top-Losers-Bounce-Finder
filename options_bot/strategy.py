@@ -158,7 +158,7 @@ def evaluate(
                     action="flip_to_puts",
                     reason=(
                         "losing call and 1m close crossed down through 200 EMA; "
-                        f"reverse into {next_qty} OTM put(s) (martingale double, 1-strike OTM)"
+                        f"reverse into {next_qty} 2-strike OTM put(s) (martingale double)"
                     ),
                     qty=next_qty,
                     option_type="put",
@@ -175,7 +175,7 @@ def evaluate(
                 )
                 return Decision(
                     action="flip_to_calls",
-                    reason="losing put and 1m close crossed up through 200 EMA; reverse into doubled calls",
+                    reason="losing put and 1m close crossed up through 200 EMA; reverse into doubled 2-strike OTM calls",
                     qty=next_qty,
                     option_type="call",
                     signals=signals,
