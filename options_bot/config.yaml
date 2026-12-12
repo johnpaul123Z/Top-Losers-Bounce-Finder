@@ -9,8 +9,13 @@ halt_after_take_profit: true
 starting_contracts: 1
 # Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
 max_contracts: 20
-# Only the first 200-EMA cross of the regular session. No afternoon chase, no reverse chain.
+# Only the first 200-EMA cross after the 9:30 ET / 8:30 CT open. No afternoon chase, no reverse chain.
 first_cross_only: true
+# Entries only from the open until this ET time (8:30–9:00 CT).
+entry_window_end_et: "10:00"
+premarket_start_et: "04:00"
+# Sell at premarket high (call target / put stop) and premarket low (put target / call stop).
+use_premarket_levels: true
 # Supertrend is an exit. Set true to also require a bullish Supertrend
 # before the first EMA-up call entry.
 require_supertrend_agree_on_entry: false

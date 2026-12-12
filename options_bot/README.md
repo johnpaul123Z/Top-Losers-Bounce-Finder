@@ -48,13 +48,13 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 ## Strategy rules (implemented literally)
 
-Underlying: **QQQ**. Bars: **1-minute**, regular session only (`09:30–16:00` America/New_York). Indicator: **200 EMA**. Supertrend: ATR period **10**, multiplier **3**.
+Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **3**.
 
-1. **First EMA cross only.** After the 9:30 ET open, the first completed 1m close **crossing above** the 200 EMA buys **1** near-term **nearest ATM** QQQ call. Later crosses that session are ignored. Supertrend is **not** an entry filter unless `require_supertrend_agree_on_entry: true`.
-2. **Take profit, then stop.** Exit when dollar PnL ≥ **$100**. Reset size to **1**, then **stop trading** until `--resume`. A Supertrend exit that also clears +$100 counts as profits secured.
-3. **Exit, no reverse.** If the 1m close **crosses back** through the 200 EMA, the position is closed. No put reverse, no martingale. Set `first_cross_only: false` to restore the old reverse chain.
-4. **Supertrend exits:** long calls exit on a bearish flip or 1m low tagging Supertrend lower/support; long puts exit on a bullish flip or 1m high tagging Supertrend high.
-5. **One open options position at a time.** Regular hours only. 0DTE skipped after `15:00` ET.
+1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term ATM option: **calls** on a cross up, **puts** on a cross down. Later crosses that day are ignored.
+2. **Sell at premarket levels.** Calls target the **premarket high** and stop at the **premarket low**. Puts target the **premarket low** and stop at the **premarket high**. If the open is already through the target, that target is skipped so the trade is not stopped out immediately.
+3. **Take profit, then halt.** Exit when dollar PnL ≥ **$100**, then stop until `--resume`.
+4. **Backup exits.** Opposite EMA cross (no reverse) and Supertrend flips still flatten the trade.
+5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page
 

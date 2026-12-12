@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from options_bot.config import BotConfig
+from options_bot.levels import level_exit_reason
 from options_bot.signals import ema_cross_side
 from options_bot.sizing import size_after_pnl
 
@@ -34,6 +35,7 @@ class Decision:
             "take_profit",
             "supertrend_exit",
             "signal_exit",
+            "level_exit",
             "flip_to_puts",
             "flip_to_calls",
         }
@@ -67,13 +69,15 @@ def evaluate(
     allow_exits: bool = True,
     profits_secured: bool = False,
     allow_new_entry: bool = True,
+    in_entry_window: bool = True,
+    premarket_high: Optional[float] = None,
+    premarket_low: Optional[float] = None,
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Entry: first 1m close across the 200 EMA that session → buy near-term ATM calls.
+    Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
+    Up-cross buys calls; down-cross buys puts. Premarket high/low are the sell levels.
     With first_cross_only, an opposite EMA cross just exits (no reverse / martingale).
-    Supertrend is an exit, not an entry filter, unless require_supertrend_agree_on_entry.
-    After a $100 take-profit, profits_secured stops new entries (and reverses).
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     st_flip = _st_flip(prev_st_direction, st_direction)
@@ -91,6 +95,9 @@ def evaluate(
         "st_tag_high": tag_high,
         "size": size,
         "profits_secured": profits_secured,
+        "premarket_high": premarket_high,
+        "premarket_low": premarket_low,
+        "in_entry_window": in_entry_window,
     }
 
     pnl: Optional[float] = None
@@ -113,6 +120,24 @@ def evaluate(
                 option_type=position.option_type,
                 signals=signals,
             )
+
+        if cfg.use_premarket_levels:
+            why = level_exit_reason(
+                position.option_type,
+                high=high,
+                low=low,
+                prev_close=prev_close,
+                premarket_high=premarket_high,
+                premarket_low=premarket_low,
+            )
+            if why:
+                return Decision(
+                    action="level_exit",
+                    reason=why,
+                    qty=position.qty,
+                    option_type=position.option_type,
+                    signals=signals,
+                )
 
         if cfg.first_cross_only:
             opposite = (position.option_type == "call" and cross == "below") or (
@@ -201,6 +226,13 @@ def evaluate(
             signals=signals,
         )
 
+    if not in_entry_window:
+        return Decision(
+            action="hold",
+            reason="outside the 8:30–9:00 CT opening window; no new entries",
+            signals=signals,
+        )
+
     if cross == "above":
         if cfg.require_supertrend_agree_on_entry and not st_bullish:
             return Decision(
@@ -211,13 +243,22 @@ def evaluate(
         agree = " (Supertrend also bullish)" if st_bullish else ""
         return Decision(
             action="enter_call",
-            reason=f"1m close crossed above 200 EMA{agree}",
+            reason=f"open window: 1m close crossed above 200 EMA{agree}",
             qty=size,
             option_type="call",
             signals=signals,
         )
 
-    return Decision(action="hold", reason="flat; waiting for EMA cross above 200", signals=signals)
+    if cross == "below":
+        return Decision(
+            action="enter_put",
+            reason="open window: 1m close crossed below 200 EMA",
+            qty=size,
+            option_type="put",
+            signals=signals,
+        )
+
+    return Decision(action="hold", reason="flat; waiting for EMA cross in the opening window", signals=signals)
 
 
 def _st_flip(prev_dir: Optional[float], direction: Optional[float]) -> Optional[str]:
