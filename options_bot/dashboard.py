@@ -217,6 +217,7 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "firstCrossOnly": bool(cfg.first_cross_only),
             "sessionTradeDate": state.session_trade_date,
             "entryWindowEndEt": cfg.entry_window_end_et,
+            "requireSupertrendAgree": bool(cfg.require_supertrend_agree_on_entry),
             "premarketHigh": state.premarket_high,
             "premarketLow": state.premarket_low,
             "position": None

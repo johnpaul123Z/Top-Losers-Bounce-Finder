@@ -75,15 +75,18 @@ def evaluate(
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
-    Up-cross buys calls; down-cross buys puts. Premarket high/low are the sell levels.
-    With first_cross_only, an opposite EMA cross just exits (no reverse / martingale).
+    Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT)
+    that Supertrend also agrees with. Up-cross + bullish ST buys calls; down-cross +
+    bearish ST buys puts. Premarket high/low are the sell levels. Supertrend flips
+    and line tags also exit. With first_cross_only, an opposite EMA cross just exits
+    (no reverse / martingale).
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     st_flip = _st_flip(prev_st_direction, st_direction)
     tag_lower = _tagged(low, st_lower, below=True)
     tag_high = _tagged(high, st_upper, below=False)
     st_bullish = st_direction is not None and float(st_direction) > 0
+    st_bearish = st_direction is not None and float(st_direction) < 0
 
     signals: dict[str, Any] = {
         "ema_cross": cross,
@@ -237,10 +240,10 @@ def evaluate(
         if cfg.require_supertrend_agree_on_entry and not st_bullish:
             return Decision(
                 action="hold",
-                reason="EMA crossed above 200 but Supertrend is not bullish (entry agreement required)",
+                reason="EMA crossed above 200 but Supertrend is not bullish; waiting for both",
                 signals=signals,
             )
-        agree = " (Supertrend also bullish)" if st_bullish else ""
+        agree = " and Supertrend bullish" if st_bullish else ""
         return Decision(
             action="enter_call",
             reason=f"open window: 1m close crossed above 200 EMA{agree}",
@@ -250,9 +253,16 @@ def evaluate(
         )
 
     if cross == "below":
+        if cfg.require_supertrend_agree_on_entry and not st_bearish:
+            return Decision(
+                action="hold",
+                reason="EMA crossed below 200 but Supertrend is not bearish; waiting for both",
+                signals=signals,
+            )
+        agree = " and Supertrend bearish" if st_bearish else ""
         return Decision(
             action="enter_put",
-            reason="open window: 1m close crossed below 200 EMA",
+            reason=f"open window: 1m close crossed below 200 EMA{agree}",
             qty=size,
             option_type="put",
             signals=signals,

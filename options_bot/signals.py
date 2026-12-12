@@ -51,8 +51,31 @@ def _et_date(ts) -> Optional[date]:
     return stamp.tz_convert(ET).date()
 
 
-def had_prior_session_ema_cross(frame, side: Optional[str] = None, session_start_et: str = "09:30") -> bool:
-    """True if a bar before the last one already crossed the EMA in this ET regular session."""
+def _supertrend_agrees(row, crossed: str) -> bool:
+    try:
+        direction = float(row["direction"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if direction != direction:  # NaN
+        return False
+    if crossed == "above":
+        return direction > 0
+    if crossed == "below":
+        return direction < 0
+    return False
+
+
+def had_prior_session_ema_cross(
+    frame,
+    side: Optional[str] = None,
+    session_start_et: str = "09:30",
+    require_supertrend_agree: bool = False,
+) -> bool:
+    """True if a bar before the last one already crossed the EMA in this ET regular session.
+
+    When require_supertrend_agree is True, only Supertrend-confirmed crosses count, so a
+    disagreing first tick does not burn the day's entry.
+    """
     if frame is None or len(frame) < 3:
         return False
     session = _et_date(frame.index[-1])
@@ -73,8 +96,11 @@ def had_prior_session_ema_cross(frame, side: Optional[str] = None, session_start
         crossed = ema_cross_side(prev["close"], prev["ema"], cur["close"], cur["ema"])
         if crossed is None:
             continue
-        if side is None or crossed == side:
-            return True
+        if side is not None and crossed != side:
+            continue
+        if require_supertrend_agree and not _supertrend_agrees(cur, crossed):
+            continue
+        return True
     return False
 
 
