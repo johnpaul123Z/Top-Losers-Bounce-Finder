@@ -157,7 +157,9 @@ function OptionsDashboard({ embedded = false }) {
                   <tbody>
                     {positions.length === 0 && (
                       <tr>
-                        <td colSpan={8}>No open options. Waiting for a 1m EMA cross above 200.</td>
+                        <td colSpan={8}>
+                          No open options. Waiting for a 1m EMA cross above 200 (calls) or below (puts) in the 8:30–9:00 CT window.
+                        </td>
                       </tr>
                     )}
                     {positions.map((p) => (
