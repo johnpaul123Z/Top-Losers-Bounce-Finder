@@ -198,9 +198,17 @@ function OptionsDashboard({ embedded = false }) {
                   Contracts: {data.bot?.otmSteps ?? 2}-strike OTM (calls and puts)
                 </li>
                 <li>
+                  Entry filter:{" "}
+                  {data.bot?.requireSupertrendAgree
+                    ? "Supertrend must agree with the EMA cross"
+                    : "EMA cross only"}
+                </li>
+                <li>
                   Take profit:{" "}
                   {data.bot?.useTakeProfit
-                    ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
+                    ? data.bot?.haltAfterTakeProfit
+                      ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
+                      : `${money(data.bot?.takeProfitDollars, 0)} then size back to 1`
                     : "off — Supertrend exit, reverse if losing"}
                 </li>
                 <li>

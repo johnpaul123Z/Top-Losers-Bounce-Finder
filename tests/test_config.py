@@ -37,7 +37,7 @@ def test_yaml_defaults_include_otm_puts():
     assert cfg.supertrend_atr_period == 10
     assert cfg.supertrend_multiplier == 1.0
     assert cfg.take_profit_dollars == 100.0
-    assert cfg.use_take_profit is False
+    assert cfg.use_take_profit is True
     assert cfg.halt_after_take_profit is False
     assert cfg.starting_contracts == 1
     assert cfg.max_contracts == 20
@@ -45,7 +45,7 @@ def test_yaml_defaults_include_otm_puts():
     assert cfg.first_cross_only is False
     assert cfg.entry_window_end_et == "16:00"
     assert cfg.use_premarket_levels is False
-    assert cfg.require_supertrend_agree_on_entry is False
+    assert cfg.require_supertrend_agree_on_entry is True
     assert cfg.call_strike_mode == "otm"
     assert cfg.put_strike_mode == "otm"
     assert cfg.otm_steps == 2
