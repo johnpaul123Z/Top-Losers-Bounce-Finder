@@ -150,7 +150,6 @@ def export_trades_json(client: TradingClient, output_path: str = "ui/public/trad
     account = client.get_account()
     equity = _to_float(getattr(account, "equity", 0))
     last_equity = _to_float(getattr(account, "last_equity", 0))
-    daily_pnl = round(equity - last_equity, 2)
     account_details = {
         "id": str(getattr(account, "id", "")),
         "status": str(getattr(account, "status", "")),
@@ -212,7 +211,6 @@ def export_trades_json(client: TradingClient, output_path: str = "ui/public/trad
             "realizedPnl": realized["realizedPnl"],
             "unrealizedPnl": round(total_unrealized, 2),
             "totalPnl": round(realized["realizedPnl"] + total_unrealized, 2),
-            "dailyPnl": daily_pnl,
             "openPositions": len(open_positions),
             "marketValueOpenPositions": round(total_market_value, 2),
         },

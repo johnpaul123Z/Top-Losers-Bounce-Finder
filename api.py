@@ -246,11 +246,14 @@ def trade_now(req: TradeRequest, _: None = Depends(require_dashboard_token)) -> 
 DIST_DIR = Path(__file__).parent / "ui" / "dist"
 
 
+_NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"}
+
+
 @app.get("/")
 def spa_index():
     index = DIST_DIR / "index.html"
     if index.exists():
-        return FileResponse(index)
+        return FileResponse(index, headers=_NO_STORE)
     return {"message": "UI not built yet. Run: cd ui && npm run build"}
 
 
@@ -263,5 +266,5 @@ def spa_fallback(full_path: str):
         return FileResponse(candidate)
     index = DIST_DIR / "index.html"
     if index.exists():
-        return FileResponse(index)
+        return FileResponse(index, headers=_NO_STORE)
     raise HTTPException(status_code=404, detail="UI not built.")
