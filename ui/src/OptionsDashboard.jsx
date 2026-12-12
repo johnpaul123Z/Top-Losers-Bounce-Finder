@@ -198,14 +198,10 @@ function OptionsDashboard({ embedded = false }) {
                   Contracts: {data.bot?.otmSteps ?? 2}-strike OTM (calls and puts)
                 </li>
                 <li>
-                  Premarket: high {data.bot?.premarketHigh != null ? money(data.bot.premarketHigh) : "—"} / low{" "}
-                  {data.bot?.premarketLow != null ? money(data.bot.premarketLow) : "—"}
-                </li>
-                <li>
                   Take profit:{" "}
                   {data.bot?.useTakeProfit
                     ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
-                    : "off — sell at premarket / Supertrend, reverse if losing"}
+                    : "off — Supertrend exit, reverse if losing"}
                 </li>
                 <li>
                   Status:{" "}

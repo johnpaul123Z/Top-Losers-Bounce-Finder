@@ -73,6 +73,29 @@ def test_evaluate_level_exit_beats_ema_hold():
     assert decision.action == "level_exit"
 
 
+def test_default_config_does_not_sell_at_premarket_levels():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
+    decision = evaluate(
+        prev_close=508.0,
+        close=510.5,
+        prev_ema=500.0,
+        ema=500.1,
+        low=507.0,
+        high=511.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=490.0,
+        st_upper=520.0,
+        position=pos,
+        mark=2.10,
+        size=1,
+        cfg=BotConfig(),
+        premarket_high=510.0,
+        premarket_low=500.0,
+    )
+    assert decision.action != "level_exit"
+
+
 def test_late_cross_does_not_enter():
     decision = evaluate(
         prev_close=99.0,
