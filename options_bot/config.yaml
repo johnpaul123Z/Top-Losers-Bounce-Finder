@@ -16,9 +16,9 @@ entry_window_end_et: "10:00"
 premarket_start_et: "04:00"
 # Sell at premarket high (call target / put stop) and premarket low (put target / call stop).
 use_premarket_levels: true
-# Supertrend is an exit. Set true to also require a bullish Supertrend
-# before the first EMA-up call entry.
-require_supertrend_agree_on_entry: false
+# Supertrend must agree with the 8:30 CT EMA cross: bullish for calls, bearish for puts.
+# Supertrend flips and line tags still exit the trade.
+require_supertrend_agree_on_entry: true
 option_multiplier: 100
 poll_seconds: 5
 # Calls: nearest ATM. Puts on the losing-call reverse: 2 contracts, 1-strike OTM.

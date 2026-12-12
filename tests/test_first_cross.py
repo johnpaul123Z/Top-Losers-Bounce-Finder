@@ -1,7 +1,7 @@
 import pandas as pd
 
 from options_bot.config import BotConfig
-from options_bot.signals import had_prior_session_ema_up_cross
+from options_bot.signals import had_prior_session_ema_cross, had_prior_session_ema_up_cross
 from options_bot.strategy import OpenPosition, evaluate
 
 
@@ -81,3 +81,17 @@ def test_had_prior_session_ema_up_cross():
         index=idx,
     )
     assert had_prior_session_ema_up_cross(later_only) is False
+
+
+def test_unconfirmed_prior_cross_does_not_burn_the_day():
+    idx = pd.date_range("2026-12-11 09:31", periods=4, freq="min", tz="America/New_York")
+    frame = pd.DataFrame(
+        {
+            "close": [99.0, 101.0, 100.5, 101.2],
+            "ema": [100.0, 100.0, 100.0, 100.0],
+            "direction": [-1.0, -1.0, 1.0, 1.0],
+        },
+        index=idx,
+    )
+    assert had_prior_session_ema_cross(frame, require_supertrend_agree=True) is False
+    assert had_prior_session_ema_cross(frame, require_supertrend_agree=False) is True

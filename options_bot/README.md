@@ -50,10 +50,10 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **3**.
 
-1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term ATM option: **calls** on a cross up, **puts** on a cross down. Later crosses that day are ignored.
+1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** that **Supertrend also agrees with** buys **1** near-term ATM option: **calls** on a cross up with bullish Supertrend, **puts** on a cross down with bearish Supertrend. A cross without Supertrend is skipped; later confirmed crosses in the window can still enter. After a fill, later crosses that day are ignored.
 2. **Sell at premarket levels.** Calls target the **premarket high** and stop at the **premarket low**. Puts target the **premarket low** and stop at the **premarket high**. If the open is already through the target, that target is skipped so the trade is not stopped out immediately.
 3. **Take profit, then halt.** Exit when dollar PnL ≥ **$100**, then stop until `--resume`.
-4. **Backup exits.** Opposite EMA cross (no reverse) and Supertrend flips still flatten the trade.
+4. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade. An opposite EMA cross also exits (no reverse).
 5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page

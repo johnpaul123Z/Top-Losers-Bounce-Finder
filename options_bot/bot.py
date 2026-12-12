@@ -80,7 +80,11 @@ class OptionsBot:
         already_used_session = bool(
             self.cfg.first_cross_only
             and (
-                had_prior_session_ema_cross(frame, session_start_et=self.cfg.session_start_et)
+                had_prior_session_ema_cross(
+                    frame,
+                    session_start_et=self.cfg.session_start_et,
+                    require_supertrend_agree=self.cfg.require_supertrend_agree_on_entry,
+                )
                 or self.state.session_trade_date == session_date
             )
         )
