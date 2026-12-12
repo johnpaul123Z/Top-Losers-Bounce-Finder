@@ -7,8 +7,8 @@ take_profit_dollars: 100.0
 # After a $100 take-profit fill, stop all new entries until --resume or state is cleared.
 halt_after_take_profit: true
 starting_contracts: 1
-# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8
-max_contracts: 8
+# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
+max_contracts: 20
 # Supertrend is an exit. Set true to also require a bullish Supertrend
 # before the first EMA-up call entry.
 require_supertrend_agree_on_entry: false

@@ -5,6 +5,13 @@ def test_double_after_loss():
     assert next_size(1, last_was_loss=True, hit_take_profit=False) == 2
     assert next_size(2, last_was_loss=True, hit_take_profit=False) == 4
     assert next_size(4, last_was_loss=True, hit_take_profit=False) == 8
+    assert next_size(8, last_was_loss=True, hit_take_profit=False) == 16
+    assert next_size(16, last_was_loss=True, hit_take_profit=False) == 20
+
+
+def test_cap_at_max_twenty():
+    assert next_size(20, last_was_loss=True, hit_take_profit=False) == 20
+    assert next_size(16, last_was_loss=True, hit_take_profit=False, max_contracts=20) == 20
 
 
 def test_cap_at_max_eight():
