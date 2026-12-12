@@ -34,6 +34,8 @@ Print data/API limits only:
 
 Sample report (from `--source fixture`): [`backtest_sample_report.md`](backtest_sample_report.md).
 
+Ran yfinance 7d result (paper, Dec 3–11 2026): [`backtest_yfinance_7d_report.md`](backtest_yfinance_7d_report.md).
+
 `ALPACA_PAPER` must stay `true`. The Alpaca path uses `StockHistoricalDataClient` only. `TradingClient` is not constructed. Live trading stays off.
 
 ## Rules replayed
