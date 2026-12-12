@@ -193,8 +193,12 @@ function OptionsDashboard({ embedded = false }) {
                   <strong>
                     {data.bot?.firstCrossOnly === false
                       ? `Martingale ${data.bot?.size} / max ${data.bot?.maxContracts}`
-                      : "First EMA cross of the session only"}
+                      : "First EMA cross at the 8:30 CT open"}
                   </strong>
+                </li>
+                <li>
+                  Premarket: high {data.bot?.premarketHigh != null ? money(data.bot.premarketHigh) : "—"} / low{" "}
+                  {data.bot?.premarketLow != null ? money(data.bot.premarketLow) : "—"}
                 </li>
                 <li>Take profit: {money(data.bot?.takeProfitDollars, 0)} then halt</li>
                 <li>

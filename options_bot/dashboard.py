@@ -216,6 +216,9 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "maxContracts": cfg.max_contracts,
             "firstCrossOnly": bool(cfg.first_cross_only),
             "sessionTradeDate": state.session_trade_date,
+            "entryWindowEndEt": cfg.entry_window_end_et,
+            "premarketHigh": state.premarket_high,
+            "premarketLow": state.premarket_low,
             "position": None
             if bot_pos is None
             else {

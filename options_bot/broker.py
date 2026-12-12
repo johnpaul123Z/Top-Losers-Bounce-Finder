@@ -127,7 +127,7 @@ class AlpacaPaperBroker:
             "paper": True,
         }
 
-    def fetch_rth_minute_bars(self, start: Optional[datetime] = None) -> Any:
+    def fetch_minute_bars(self, start: Optional[datetime] = None) -> Any:
         import pandas as pd
         from alpaca.data.enums import DataFeed
         from alpaca.data.requests import StockBarsRequest
@@ -159,9 +159,11 @@ class AlpacaPaperBroker:
         df = _bars_to_frame(bars_map, self.cfg.underlying)
         if df.empty:
             return df
-        df = _regular_hours_only(df, self.cfg)
-        df = _drop_incomplete_bar(df)
-        return df
+        return _drop_incomplete_bar(df)
+
+    def fetch_rth_minute_bars(self, start: Optional[datetime] = None) -> Any:
+        df = self.fetch_minute_bars(start=start)
+        return _regular_hours_only(df, self.cfg)
 
     def underlying_price(self) -> float:
         from alpaca.data.requests import StockLatestTradeRequest

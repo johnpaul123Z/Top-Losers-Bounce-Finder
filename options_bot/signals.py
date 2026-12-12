@@ -51,18 +51,32 @@ def _et_date(ts) -> Optional[date]:
     return stamp.tz_convert(ET).date()
 
 
-def had_prior_session_ema_up_cross(frame) -> bool:
-    """True if a bar before the last one already crossed above the EMA in this ET session."""
+def had_prior_session_ema_cross(frame, side: Optional[str] = None, session_start_et: str = "09:30") -> bool:
+    """True if a bar before the last one already crossed the EMA in this ET regular session."""
     if frame is None or len(frame) < 3:
         return False
     session = _et_date(frame.index[-1])
     if session is None:
         return False
+    hours, minutes = session_start_et.strip().split(":", 1)
+    start = __import__("datetime").time(int(hours), int(minutes))
     for i in range(1, len(frame) - 1):
         if _et_date(frame.index[i]) != session:
             continue
+        stamp = __import__("pandas").Timestamp(frame.index[i])
+        if stamp.tzinfo is None:
+            stamp = stamp.tz_localize("UTC")
+        if stamp.tz_convert(ET).time() < start:
+            continue
         prev = frame.iloc[i - 1]
         cur = frame.iloc[i]
-        if ema_cross_side(prev["close"], prev["ema"], cur["close"], cur["ema"]) == "above":
+        crossed = ema_cross_side(prev["close"], prev["ema"], cur["close"], cur["ema"])
+        if crossed is None:
+            continue
+        if side is None or crossed == side:
             return True
     return False
+
+
+def had_prior_session_ema_up_cross(frame) -> bool:
+    return had_prior_session_ema_cross(frame, side="above")

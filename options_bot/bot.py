@@ -11,11 +11,19 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from options_bot.broker import AlpacaPaperBroker, OptionsApiGap, PaperOnlyError, in_regular_hours, ET
+from options_bot.broker import (
+    AlpacaPaperBroker,
+    OptionsApiGap,
+    PaperOnlyError,
+    in_regular_hours,
+    ET,
+    _regular_hours_only,
+)
 from options_bot.config import BotConfig, load_config
 from options_bot.indicators import add_indicators
+from options_bot.levels import in_entry_window, premarket_high_low
 from options_bot.logging_utils import log_event, setup_logging
-from options_bot.signals import had_prior_session_ema_up_cross
+from options_bot.signals import had_prior_session_ema_cross
 from options_bot.sizing import size_after_pnl
 from options_bot.state import BotState, load_state, save_state
 from options_bot.strategy import Decision, OpenPosition, evaluate, position_pnl
@@ -46,7 +54,9 @@ class OptionsBot:
     def persist(self) -> None:
         save_state(self.cfg.state_path, self.state)
 
-    def process_bars(self, bars: pd.DataFrame, *, mark: Optional[float] = None) -> Decision:
+    def process_bars(
+        self, bars: pd.DataFrame, *, mark: Optional[float] = None, raw_bars: Optional[pd.DataFrame] = None
+    ) -> Decision:
         if bars is None or bars.empty or len(bars) < max(self.cfg.ema_length + 2, 15):
             decision = Decision(action="hold", reason="not enough 1-minute bars for 200 EMA / Supertrend")
             log_event(logger, "signal", **_decision_fields(decision), size=self.state.size)
@@ -70,10 +80,28 @@ class OptionsBot:
         already_used_session = bool(
             self.cfg.first_cross_only
             and (
-                had_prior_session_ema_up_cross(frame)
+                had_prior_session_ema_cross(frame, session_start_et=self.cfg.session_start_et)
                 or self.state.session_trade_date == session_date
             )
         )
+        window = in_entry_window(
+            frame.index[-1],
+            self.cfg.session_start_et,
+            self.cfg.entry_window_end_et,
+        )
+        pmh = pml = None
+        if self.cfg.use_premarket_levels and session_date:
+            from datetime import date as _date
+
+            day = _date.fromisoformat(session_date)
+            pmh, pml = premarket_high_low(
+                raw_bars if raw_bars is not None else bars,
+                day,
+                premarket_start_et=self.cfg.premarket_start_et,
+                session_start_et=self.cfg.session_start_et,
+            )
+            self.state.premarket_high = pmh
+            self.state.premarket_low = pml
 
         decision = evaluate(
             prev_close=float(prev["close"]),
@@ -93,6 +121,9 @@ class OptionsBot:
             allow_exits=not just_entered,
             profits_secured=bool(self.state.profits_secured and self.cfg.halt_after_take_profit),
             allow_new_entry=not already_used_session,
+            in_entry_window=window,
+            premarket_high=pmh,
+            premarket_low=pml,
         )
         log_event(
             logger,
@@ -124,7 +155,7 @@ class OptionsBot:
                 self.state.last_bar_ts = bar_ts
             self.persist()
             return
-        if decision.action in {"supertrend_exit", "signal_exit"}:
+        if decision.action in {"supertrend_exit", "signal_exit", "level_exit"}:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
             if pnl is not None and pnl >= self.cfg.take_profit_dollars:
@@ -323,7 +354,8 @@ class OptionsBot:
             )
             log_event(logger, "signal", **_decision_fields(decision), size=self.state.size)
             return decision
-        bars = broker.fetch_rth_minute_bars()
+        raw = broker.fetch_minute_bars()
+        bars = _regular_hours_only(raw, self.cfg)
         if bars is None or bars.empty:
             decision = Decision(action="hold", reason="no 1-minute RTH bars")
             log_event(logger, "signal", **_decision_fields(decision))
@@ -337,7 +369,7 @@ class OptionsBot:
         pos = self.state.open_position()
         if pos and pos.symbol:
             mark = broker.option_mark(pos.symbol)
-        decision = self.process_bars(bars, mark=mark)
+        decision = self.process_bars(bars, mark=mark, raw_bars=raw)
         self.execute(decision, bar_ts=last_ts)
         self.state.last_bar_ts = last_ts
         self.persist()
@@ -425,8 +457,8 @@ def simulate_once(cfg: BotConfig) -> Decision:
     cfg = replace(cfg, state_path=str(tmp / "state.json"), log_path=str(tmp / "bot.log"))
     n = max(cfg.ema_length + 30, 230)
     # Last completed bar is the EMA-up cross so --simulate exercises enter_call.
-    close_vals = [400.0] * (n - 2) + [399.5, 401.0]
-    idx = pd.date_range("2026-12-09 14:00", periods=n, freq="min", tz="America/New_York")
+    close_vals = [400.0] * (n - 1) + [401.0]
+    idx = pd.date_range(end="2026-12-09 09:35", periods=n, freq="min", tz="America/New_York")
     closes = pd.Series(close_vals, index=idx)
     bars = pd.DataFrame(
         {
