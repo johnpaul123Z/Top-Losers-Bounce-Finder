@@ -30,7 +30,7 @@ def supertrend(
     period: int = 10,
     multiplier: float = 3.0,
 ) -> pd.DataFrame:
-    """Standard Supertrend (ATR period 10, multiplier 3).
+    """Standard Supertrend (ATR period 10, multiplier 1 by default).
 
     direction: 1 = bullish (line is support / lower), -1 = bearish (line is resistance / high).
     """
