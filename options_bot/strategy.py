@@ -77,7 +77,7 @@ def evaluate(
 
     Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
-    Sell at premarket high/low or on a Supertrend flip/tag. No $100 take-profit.
+    Supertrend flip/tag exits. No $100 take-profit and no premarket high/low sells.
     A winning EMA cross does not sell. A losing opposite EMA cross sells and reverses.
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
