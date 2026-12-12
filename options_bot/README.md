@@ -6,7 +6,7 @@ Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service
 
 ## Risk warning
 
-Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close). If a trade is **losing** and EMA crosses the other way, it **sells and reverses** (martingale `1 → 2 → 4 → 8 → 16 → 20`). Size **resets to 1 each trading day**. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
+Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close). If a trade is **losing** and EMA crosses the other way, it **sells and reverses** (martingale `1 → 2 → 4 → 8 → 16 → 32 → 64 → 100`). Size **resets to 1 each trading day**. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
 
 ## Run on your laptop
 

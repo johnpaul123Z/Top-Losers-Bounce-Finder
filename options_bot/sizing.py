@@ -7,7 +7,7 @@ def next_size(
     last_was_loss: bool,
     hit_take_profit: bool,
     starting_contracts: int = 1,
-    max_contracts: int = 20,
+    max_contracts: int = 100,
 ) -> int:
     """Martingale size after a closed trade.
 
@@ -31,7 +31,7 @@ def size_after_pnl(
     *,
     take_profit_dollars: float = 100.0,
     starting_contracts: int = 1,
-    max_contracts: int = 20,
+    max_contracts: int = 100,
 ) -> int:
     hit_tp = pnl >= take_profit_dollars
     last_was_loss = pnl < 0
