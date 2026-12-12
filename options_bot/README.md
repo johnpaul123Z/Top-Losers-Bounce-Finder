@@ -39,6 +39,16 @@ ALPACA_BASE_URL=https://paper-api.alpaca.markets
 
 Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitignored).
 
+## Backtest (paper rules, no orders)
+
+Historical 1-minute QQQ replay. Live trading stays off. See [BACKTEST.md](BACKTEST.md) for data/API limits and [backtest_sample_report.md](backtest_sample_report.md) for a sample.
+
+```bash
+.venv/bin/python -m options_bot.backtest --source fixture
+.venv/bin/python -m options_bot.backtest --source yfinance --days 7
+.venv/bin/python -m options_bot.backtest --source alpaca --days 20
+```
+
 ## Strategy rules (implemented literally)
 
 Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **7**, multiplier **1** (not 10/3). **Paper only.**
