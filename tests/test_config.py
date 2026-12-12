@@ -40,6 +40,7 @@ def test_yaml_defaults_include_otm_puts():
     assert cfg.halt_after_take_profit is True
     assert cfg.starting_contracts == 1
     assert cfg.max_contracts == 20
+    assert cfg.first_cross_only is True
     assert cfg.call_strike_mode == "atm"
     assert cfg.put_strike_mode == "otm"
     assert cfg.otm_steps == 1

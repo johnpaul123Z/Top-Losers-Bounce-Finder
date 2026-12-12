@@ -20,6 +20,8 @@ class BotConfig:
     halt_after_take_profit: bool = True
     starting_contracts: int = 1
     max_contracts: int = 20
+    # One trade per session: first 1m close across the 200 EMA, then exit. No martingale reverses.
+    first_cross_only: bool = True
     require_supertrend_agree_on_entry: bool = False
     option_multiplier: int = 100
     poll_seconds: float = 5.0

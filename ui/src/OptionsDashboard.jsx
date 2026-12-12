@@ -188,7 +188,14 @@ function OptionsDashboard({ embedded = false }) {
             <article className="card">
               <h3>Bot</h3>
               <ul className="plan-list">
-                <li>Martingale size: <strong>{data.bot?.size}</strong> / max {data.bot?.maxContracts}</li>
+                <li>
+                  Rule:{" "}
+                  <strong>
+                    {data.bot?.firstCrossOnly === false
+                      ? `Martingale ${data.bot?.size} / max ${data.bot?.maxContracts}`
+                      : "First EMA cross of the session only"}
+                  </strong>
+                </li>
                 <li>Take profit: {money(data.bot?.takeProfitDollars, 0)} then halt</li>
                 <li>
                   Status:{" "}

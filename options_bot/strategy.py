@@ -33,6 +33,7 @@ class Decision:
         return self.action in {
             "take_profit",
             "supertrend_exit",
+            "signal_exit",
             "flip_to_puts",
             "flip_to_calls",
         }
@@ -65,11 +66,12 @@ def evaluate(
     cfg: BotConfig,
     allow_exits: bool = True,
     profits_secured: bool = False,
+    allow_new_entry: bool = True,
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Entry: EMA close cross above 200 EMA → buy near-term ATM calls (size).
-    Losing call + EMA cross down → exit and buy doubled 1-strike OTM puts.
+    Entry: first 1m close across the 200 EMA that session → buy near-term ATM calls.
+    With first_cross_only, an opposite EMA cross just exits (no reverse / martingale).
     Supertrend is an exit, not an entry filter, unless require_supertrend_agree_on_entry.
     After a $100 take-profit, profits_secured stops new entries (and reverses).
     """
@@ -112,7 +114,19 @@ def evaluate(
                 signals=signals,
             )
 
-        if not profits_secured:
+        if cfg.first_cross_only:
+            opposite = (position.option_type == "call" and cross == "below") or (
+                position.option_type == "put" and cross == "above"
+            )
+            if opposite:
+                return Decision(
+                    action="signal_exit",
+                    reason="first-cross trade: 1m close crossed back through 200 EMA; exit, no reverse",
+                    qty=position.qty,
+                    option_type=position.option_type,
+                    signals=signals,
+                )
+        elif not profits_secured:
             if position.option_type == "call" and losing and cross == "below":
                 next_qty = size_after_pnl(
                     position.qty,
@@ -177,6 +191,13 @@ def evaluate(
         return Decision(
             action="hold",
             reason="profits secured; stopped trading until --resume",
+            signals=signals,
+        )
+
+    if not allow_new_entry:
+        return Decision(
+            action="hold",
+            reason="already used today's first EMA cross; waiting for next session",
             signals=signals,
         )
 
