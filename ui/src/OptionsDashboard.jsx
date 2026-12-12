@@ -190,7 +190,7 @@ function OptionsDashboard({ embedded = false }) {
                   Rule:{" "}
                   <strong>
                     {data.bot?.firstCrossOnly === false
-                      ? `Martingale ${data.bot?.size} / max ${data.bot?.maxContracts}`
+                      ? "EMA crosses 8:30 CT–close; reverse if losing"
                       : "First EMA at 8:30 CT; reverse if losing on the opposite cross"}
                   </strong>
                 </li>

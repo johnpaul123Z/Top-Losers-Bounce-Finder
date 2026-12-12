@@ -21,10 +21,10 @@ class BotConfig:
     halt_after_take_profit: bool = False
     starting_contracts: int = 1
     max_contracts: int = 20
-    # One new entry per session (8:30 CT EMA cross). Losing opposite crosses reverse (martingale).
-    first_cross_only: bool = True
-    # First cross must fall in this window (ET). 09:30–10:00 is 8:30–9:00 CT, at the open.
-    entry_window_end_et: str = "10:00"
+    # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
+    first_cross_only: bool = False
+    # 09:30–16:00 ET is 8:30 CT open through the RTH close (3:00 CT).
+    entry_window_end_et: str = "16:00"
     premarket_start_et: str = "04:00"
     use_premarket_levels: bool = False
     require_supertrend_agree_on_entry: bool = False

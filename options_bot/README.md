@@ -6,7 +6,7 @@ Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service
 
 ## Risk warning
 
-Default is **one new entry per session** at the 8:30 CT open (first 1-minute close across the 200 EMA). It will not chase later fresh entries. If that trade is **losing** and EMA crosses the other way, it **sells and reverses** (martingale `1 → 2 → 4 → 8 → 16 → 20`). A short losing streak can **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
+Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close). If a trade is **losing** and EMA crosses the other way, it **sells and reverses** (martingale `1 → 2 → 4 → 8 → 16 → 20`). A short losing streak can **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
 
 ## Run on your laptop
 
@@ -43,7 +43,7 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **1**.
 
-1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later *new* entries that day are ignored.
+1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. After a Supertrend flatten, a later cross the same day can enter again.
 2. **No premarket level exits.** Premarket high/low are not sell targets or stops.
 3. **No $100 take-profit.** A winning EMA cross does **not** sell.
 4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (doubled, still 2-strike OTM).
