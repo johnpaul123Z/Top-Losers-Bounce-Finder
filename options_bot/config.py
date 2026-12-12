@@ -15,7 +15,7 @@ class BotConfig:
     underlying: str = "QQQ"
     ema_length: int = 200
     supertrend_atr_period: int = 10
-    supertrend_multiplier: float = 1.0
+    supertrend_multiplier: float = 4.0
     take_profit_dollars: float = 100.0
     use_take_profit: bool = False
     halt_after_take_profit: bool = False
