@@ -2,7 +2,7 @@
 underlying: QQQ
 ema_length: 200
 supertrend_atr_period: 10
-supertrend_multiplier: 3.0
+supertrend_multiplier: 1.0
 take_profit_dollars: 100.0
 # Do not sell at +$100. Sell at premarket levels / Supertrend, or reverse on a losing EMA cross.
 use_take_profit: false

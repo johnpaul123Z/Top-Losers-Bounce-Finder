@@ -41,7 +41,7 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 ## Strategy rules (implemented literally)
 
-Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **3**.
+Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **1**.
 
 1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later *new* entries that day are ignored.
 2. **Sell at premarket levels.** Calls target the **premarket high** and stop at the **premarket low**. Puts target the **premarket low** and stop at the **premarket high**. If the open is already through the target, that target is skipped so the trade is not stopped out immediately.
