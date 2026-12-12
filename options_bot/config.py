@@ -14,8 +14,8 @@ DEFAULT_CONFIG_PATH = Path(__file__).with_name("config.yaml")
 class BotConfig:
     underlying: str = "QQQ"
     ema_length: int = 200
-    supertrend_atr_period: int = 12
-    supertrend_multiplier: float = 3.0
+    supertrend_atr_period: int = 10
+    supertrend_multiplier: float = 1.0
     take_profit_dollars: float = 100.0
     use_take_profit: bool = False
     halt_after_take_profit: bool = False
