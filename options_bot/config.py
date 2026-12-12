@@ -26,7 +26,7 @@ class BotConfig:
     entry_window_end_et: str = "10:00"
     premarket_start_et: str = "04:00"
     use_premarket_levels: bool = True
-    require_supertrend_agree_on_entry: bool = True
+    require_supertrend_agree_on_entry: bool = False
     option_multiplier: int = 100
     poll_seconds: float = 5.0
     max_dte: int = 10
