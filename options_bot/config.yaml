@@ -8,8 +8,8 @@ take_profit_dollars: 100.0
 use_take_profit: false
 halt_after_take_profit: false
 starting_contracts: 1
-# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
-max_contracts: 20
+# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 32 → 64 → 100
+max_contracts: 100
 # New EMA-cross entries allowed all regular session. Losing reverse still doubles.
 first_cross_only: false
 # 8:30 CT open through the RTH close (3:00 CT / 4:00 ET). 3:30 CT is after the bell.

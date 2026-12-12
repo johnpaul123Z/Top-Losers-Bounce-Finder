@@ -20,7 +20,7 @@ class BotConfig:
     use_take_profit: bool = False
     halt_after_take_profit: bool = False
     starting_contracts: int = 1
-    max_contracts: int = 20
+    max_contracts: int = 100
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False
     # 09:30–16:00 ET is 8:30 CT open through the RTH close (3:00 CT).
