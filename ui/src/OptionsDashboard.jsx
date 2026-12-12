@@ -195,6 +195,9 @@ function OptionsDashboard({ embedded = false }) {
                   </strong>
                 </li>
                 <li>
+                  Contracts: {data.bot?.otmSteps ?? 2}-strike OTM (calls and puts)
+                </li>
+                <li>
                   Premarket: high {data.bot?.premarketHigh != null ? money(data.bot.premarketHigh) : "—"} / low{" "}
                   {data.bot?.premarketLow != null ? money(data.bot.premarketLow) : "—"}
                 </li>

@@ -35,10 +35,10 @@ class BotConfig:
     session_start_et: str = "09:30"
     session_end_et: str = "16:00"
     bar_lookback_minutes: int = 500
-    # Calls on the EMA-up entry: nearest ATM. Losing-call reverse buys 2 OTM puts.
-    call_strike_mode: str = "atm"
+    # Every buy is 2 strikes out of the money (calls above spot, puts below).
+    call_strike_mode: str = "otm"
     put_strike_mode: str = "otm"
-    otm_steps: int = 1
+    otm_steps: int = 2
     state_path: str = "data/options_bot_state.json"
     log_path: str = "data/options_bot.log"
 

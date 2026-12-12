@@ -22,10 +22,10 @@ use_premarket_levels: true
 require_supertrend_agree_on_entry: false
 option_multiplier: 100
 poll_seconds: 5
-# Calls: nearest ATM. Puts on the losing-call reverse: 2 contracts, 1-strike OTM.
-call_strike_mode: atm
+# Every buy (first entry and reverses, calls and puts): 2 strikes out of the money.
+call_strike_mode: otm
 put_strike_mode: otm
-otm_steps: 1
+otm_steps: 2
 # Nearest expiration within this many calendar days (near-term).
 max_dte: 10
 # Do not buy 0DTE after this ET clock time (QQQ options cutoff is 15:30 ET).
