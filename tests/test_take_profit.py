@@ -43,11 +43,11 @@ def test_evaluate_does_not_exit_at_plus_100_by_default():
     assert decision.action != "take_profit"
 
 
-def test_evaluate_exits_at_plus_100_when_enabled():
+def test_evaluate_never_exits_at_plus_100_even_when_flag_enabled():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(position=pos, mark=3.00, cfg=BotConfig(use_take_profit=True))
-    assert decision.action == "take_profit"
-    assert decision.qty == 1
+    assert decision.action == "hold"
+    assert decision.action != "take_profit"
 
 
 def test_evaluate_holds_at_plus_99():
@@ -56,7 +56,7 @@ def test_evaluate_holds_at_plus_99():
     assert decision.action != "take_profit"
 
 
-def test_take_profit_beats_ema_down_cross_when_enabled():
+def test_ema_does_not_take_profit_on_winning_call():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(
         position=pos,
@@ -67,7 +67,25 @@ def test_take_profit_beats_ema_down_cross_when_enabled():
         ema=100.0,
         cfg=BotConfig(use_take_profit=True),
     )
+    assert decision.action == "hold"
+    assert decision.action != "take_profit"
+    assert decision.action != "flip_to_puts"
+
+
+def test_supertrend_take_profit_beats_winning_ema_cross():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
+    decision = _eval(
+        position=pos,
+        mark=3.50,
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        st_direction=-1.0,
+        prev_st_direction=1.0,
+    )
     assert decision.action == "take_profit"
+    assert decision.action != "flip_to_puts"
 
 
 def test_no_new_entries_after_profits_secured():
@@ -83,13 +101,14 @@ def test_no_new_entries_after_profits_secured():
     assert "profits secured" in decision.reason
 
 
-def test_halt_does_not_block_take_profit_exit():
+def test_halt_does_not_block_supertrend_take_profit_exit():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(
         position=pos,
         mark=3.00,
         profits_secured=True,
-        cfg=BotConfig(use_take_profit=True),
+        st_direction=-1.0,
+        prev_st_direction=1.0,
     )
     assert decision.action == "take_profit"
 

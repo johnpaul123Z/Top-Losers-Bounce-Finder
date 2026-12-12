@@ -39,16 +39,25 @@ ALPACA_BASE_URL=https://paper-api.alpaca.markets
 
 Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitignored).
 
+## Backtest (paper rules, no orders)
+
+Historical 1-minute QQQ replay. Live trading stays off. See [BACKTEST.md](BACKTEST.md) for data/API limits and [backtest_sample_report.md](backtest_sample_report.md) for a sample.
+
+```bash
+.venv/bin/python -m options_bot.backtest --source fixture
+.venv/bin/python -m options_bot.backtest --source yfinance --days 7
+.venv/bin/python -m options_bot.backtest --source alpaca --days 20
+```
+
 ## Strategy rules (implemented literally)
 
-Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **3**.
+Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **7**, multiplier **1** (not 10/3). **Paper only.**
 
 1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later *new* entries that day are ignored.
-2. **Sell at premarket levels.** Calls target the **premarket high** and stop at the **premarket low**. Puts target the **premarket low** and stop at the **premarket high**. If the open is already through the target, that target is skipped so the trade is not stopped out immediately.
-3. **No $100 take-profit.** A winning EMA cross does **not** sell.
-4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (doubled, still 2-strike OTM).
-5. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade (no reverse).
-6. **One open options position at a time.** 0DTE skipped after `15:00` ET.
+2. **Take profit ONLY via Supertrend 7×1, and only if the option is winning.** Long **calls** take profit on a **bearish Supertrend flip** or when the 1m **low tags Supertrend lower/support**. Long **puts** take profit on a **bullish Supertrend flip** or when the 1m **high tags Supertrend high/resistance**. Supertrend **never** stops a loser.
+3. **Take loss ONLY via a 200 EMA opposite crossover, and only if the option is losing.** Sell the loser and reverse into the opposite 2-strike OTM side (martingale double). EMA **never** takes profit.
+4. **No other exits.** No standalone +$100 take-profit. Premarket high/low does **not** take profit or stop.
+5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page
 

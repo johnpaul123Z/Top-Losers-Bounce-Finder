@@ -202,11 +202,10 @@ function OptionsDashboard({ embedded = false }) {
                   {data.bot?.premarketLow != null ? money(data.bot.premarketLow) : "—"}
                 </li>
                 <li>
-                  Take profit:{" "}
-                  {data.bot?.useTakeProfit
-                    ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
-                    : "off — sell at premarket / Supertrend, reverse if losing"}
+                  Supertrend: ATR {data.bot?.supertrendAtrPeriod ?? 7} × {data.bot?.supertrendMultiplier ?? 1} (take-profit only, winners)
                 </li>
+                <li>Take profit: Supertrend 7×1 only (never a loser, never a flat $100)</li>
+                <li>Take loss: 200 EMA opposite cross only (never a winner)</li>
                 <li>
                   Status:{" "}
                   <strong className={halted ? "down" : "up"}>

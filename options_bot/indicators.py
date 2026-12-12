@@ -27,10 +27,10 @@ def supertrend(
     high: pd.Series,
     low: pd.Series,
     close: pd.Series,
-    period: int = 10,
-    multiplier: float = 3.0,
+    period: int = 7,
+    multiplier: float = 1.0,
 ) -> pd.DataFrame:
-    """Standard Supertrend (ATR period 10, multiplier 3).
+    """Supertrend (ATR period 7, multiplier 1). Take-profit only; never stops a loser.
 
     direction: 1 = bullish (line is support / lower), -1 = bearish (line is resistance / high).
     """
@@ -102,8 +102,8 @@ def add_indicators(
     bars: pd.DataFrame,
     *,
     ema_length: int = 200,
-    atr_period: int = 10,
-    multiplier: float = 3.0,
+    atr_period: int = 7,
+    multiplier: float = 1.0,
 ) -> pd.DataFrame:
     out = bars.copy()
     close = out["close"]

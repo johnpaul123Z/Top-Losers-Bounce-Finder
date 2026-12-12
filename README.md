@@ -12,6 +12,9 @@ cp .env.example .env   # fill ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER=tr
 .venv/bin/python -m options_bot
 # or: ./run_options_bot.sh
 
+# paper-only QQQ 1m options backtest (no orders). See options_bot/BACKTEST.md
+.venv/bin/python -m options_bot.backtest --source fixture
+
 # after a $100 take-profit the bot halts; start entries again with:
 .venv/bin/python -m options_bot --resume
 

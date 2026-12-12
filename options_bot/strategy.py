@@ -4,7 +4,6 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from options_bot.config import BotConfig
-from options_bot.levels import level_exit_reason
 from options_bot.signals import ema_cross_side
 from options_bot.sizing import size_after_pnl
 
@@ -75,10 +74,11 @@ def evaluate(
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
+    Entry: first 1m EMA-200 cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
-    Sell at premarket high/low or on a Supertrend flip/tag. No $100 take-profit.
-    A winning EMA cross does not sell. A losing opposite EMA cross sells and reverses.
+    Take-profit ONLY via Supertrend ATR 7 × 1 (and only if the option is winning).
+    Take-loss ONLY via a 200 EMA opposite cross (and only if the option is losing).
+    Supertrend never stops a loser. EMA never takes profit.
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     st_flip = _st_flip(prev_st_direction, st_direction)
@@ -114,36 +114,21 @@ def evaluate(
         signals["position_qty"] = position.qty
 
     if position is not None and allow_exits:
-        if (
-            cfg.use_take_profit
-            and pnl is not None
-            and take_profit_hit(pnl, cfg.take_profit_dollars)
-        ):
+        winning = pnl is not None and pnl > 0
+        st_sell = _supertrend_sell(
+            position.option_type,
+            st_flip=st_flip,
+            tag_lower=tag_lower,
+            tag_high=tag_high,
+        )
+        if st_sell and winning:
             return Decision(
                 action="take_profit",
-                reason=f"position pnl ${pnl:.2f} >= ${cfg.take_profit_dollars:.2f} take profit",
+                reason=f"{st_sell} while long {position.option_type}s (take-profit on Supertrend 7×1, pnl ${pnl:.2f})",
                 qty=position.qty,
                 option_type=position.option_type,
                 signals=signals,
             )
-
-        if cfg.use_premarket_levels:
-            why = level_exit_reason(
-                position.option_type,
-                high=high,
-                low=low,
-                prev_close=prev_close,
-                premarket_high=premarket_high,
-                premarket_low=premarket_low,
-            )
-            if why:
-                return Decision(
-                    action="level_exit",
-                    reason=why,
-                    qty=position.qty,
-                    option_type=position.option_type,
-                    signals=signals,
-                )
 
         if losing and not profits_secured:
             if position.option_type == "call" and cross == "below":
@@ -180,26 +165,6 @@ def evaluate(
                     option_type="call",
                     signals=signals,
                 )
-
-        if position.option_type == "call" and (st_flip == "bearish" or tag_lower):
-            why = "Supertrend flipped bearish" if st_flip == "bearish" else "price tagged Supertrend lower/support"
-            return Decision(
-                action="supertrend_exit",
-                reason=f"{why} while long calls",
-                qty=position.qty,
-                option_type=position.option_type,
-                signals=signals,
-            )
-
-        if position.option_type == "put" and (st_flip == "bullish" or tag_high):
-            why = "Supertrend flipped bullish" if st_flip == "bullish" else "price tagged Supertrend high/resistance"
-            return Decision(
-                action="supertrend_exit",
-                reason=f"{why} while long puts",
-                qty=position.qty,
-                option_type=position.option_type,
-                signals=signals,
-            )
 
         return Decision(action="hold", reason="in position; no exit", signals=signals)
 
@@ -258,6 +223,22 @@ def evaluate(
         )
 
     return Decision(action="hold", reason="flat; waiting for EMA cross in the opening window", signals=signals)
+
+
+def _supertrend_sell(
+    option_type: str,
+    *,
+    st_flip: Optional[str],
+    tag_lower: bool,
+    tag_high: bool,
+) -> Optional[str]:
+    """Take-profit signal from Supertrend ATR 7 × 1. Ignored unless the option is winning."""
+    side = (option_type or "").lower()
+    if side == "call" and (st_flip == "bearish" or tag_lower):
+        return "Supertrend flipped bearish" if st_flip == "bearish" else "price tagged Supertrend lower/support"
+    if side == "put" and (st_flip == "bullish" or tag_high):
+        return "Supertrend flipped bullish" if st_flip == "bullish" else "price tagged Supertrend high/resistance"
+    return None
 
 
 def _st_flip(prev_dir: Optional[float], direction: Optional[float]) -> Optional[str]:

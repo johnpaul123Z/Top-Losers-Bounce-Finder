@@ -14,8 +14,8 @@ DEFAULT_CONFIG_PATH = Path(__file__).with_name("config.yaml")
 class BotConfig:
     underlying: str = "QQQ"
     ema_length: int = 200
-    supertrend_atr_period: int = 10
-    supertrend_multiplier: float = 3.0
+    supertrend_atr_period: int = 7
+    supertrend_multiplier: float = 1.0
     take_profit_dollars: float = 100.0
     use_take_profit: bool = False
     halt_after_take_profit: bool = False
@@ -26,7 +26,7 @@ class BotConfig:
     # First cross must fall in this window (ET). 09:30–10:00 is 8:30–9:00 CT, at the open.
     entry_window_end_et: str = "10:00"
     premarket_start_et: str = "04:00"
-    use_premarket_levels: bool = True
+    use_premarket_levels: bool = False
     require_supertrend_agree_on_entry: bool = False
     option_multiplier: int = 100
     poll_seconds: float = 5.0
