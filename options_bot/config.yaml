@@ -10,11 +10,10 @@ halt_after_take_profit: false
 starting_contracts: 1
 # Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
 max_contracts: 20
-# One new entry: first 200-EMA cross after the 9:30 ET / 8:30 CT open. No afternoon chase.
-# If that trade is losing and EMA crosses the other way, sell and reverse (double).
-first_cross_only: true
-# Entries only from the open until this ET time (8:30–9:00 CT).
-entry_window_end_et: "10:00"
+# New EMA-cross entries allowed all regular session. Losing reverse still doubles.
+first_cross_only: false
+# 8:30 CT open through the RTH close (3:00 CT / 4:00 ET). 3:30 CT is after the bell.
+entry_window_end_et: "16:00"
 premarket_start_et: "04:00"
 # Premarket high/low are not used as sell levels.
 use_premarket_levels: false

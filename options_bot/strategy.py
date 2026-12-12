@@ -75,7 +75,7 @@ def evaluate(
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
+    Entry: 1m EMA cross in regular hours (9:30–16:00 ET / 8:30 CT–close).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
     Supertrend flip/tag exits. No $100 take-profit and no premarket high/low sells.
     A winning EMA cross does not sell. A losing opposite EMA cross sells and reverses.
@@ -223,7 +223,7 @@ def evaluate(
     if not in_entry_window:
         return Decision(
             action="hold",
-            reason="outside the 8:30–9:00 CT opening window; no new entries",
+            reason="outside regular hours (8:30 CT–close); no new entries",
             signals=signals,
         )
 

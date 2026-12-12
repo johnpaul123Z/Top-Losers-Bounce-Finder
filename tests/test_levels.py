@@ -7,11 +7,15 @@ from options_bot.levels import in_entry_window, level_exit_reason, premarket_hig
 from options_bot.strategy import OpenPosition, evaluate
 
 
-def test_opening_window_is_830_to_900_ct():
+def test_entry_window_is_open_through_the_close():
     open_bar = pd.Timestamp("2026-12-11 09:31", tz="America/New_York")
-    late_bar = pd.Timestamp("2026-12-11 13:12", tz="America/New_York")
-    assert in_entry_window(open_bar, "09:30", "10:00") is True
-    assert in_entry_window(late_bar, "09:30", "10:00") is False
+    afternoon = pd.Timestamp("2026-12-11 13:12", tz="America/New_York")
+    last_rth = pd.Timestamp("2026-12-11 15:59", tz="America/New_York")
+    after_close = pd.Timestamp("2026-12-11 16:00", tz="America/New_York")
+    assert in_entry_window(open_bar, "09:30", "16:00") is True
+    assert in_entry_window(afternoon, "09:30", "16:00") is True
+    assert in_entry_window(last_rth, "09:30", "16:00") is True
+    assert in_entry_window(after_close, "09:30", "16:00") is False
 
 
 def test_premarket_high_low():
@@ -96,7 +100,7 @@ def test_default_config_does_not_sell_at_premarket_levels():
     assert decision.action != "level_exit"
 
 
-def test_late_cross_does_not_enter():
+def test_after_the_close_does_not_enter():
     decision = evaluate(
         prev_close=99.0,
         close=101.0,
@@ -111,11 +115,32 @@ def test_late_cross_does_not_enter():
         position=None,
         mark=None,
         size=1,
-        cfg=BotConfig(first_cross_only=True),
+        cfg=BotConfig(),
         in_entry_window=False,
     )
     assert decision.action == "hold"
-    assert "opening window" in decision.reason
+    assert "regular hours" in decision.reason
+
+
+def test_afternoon_cross_can_enter():
+    decision = evaluate(
+        prev_close=99.0,
+        close=101.0,
+        prev_ema=100.0,
+        ema=100.0,
+        low=98.8,
+        high=101.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=None,
+        mark=None,
+        size=1,
+        cfg=BotConfig(),
+        in_entry_window=True,
+    )
+    assert decision.action == "enter_call"
 
 
 def test_open_window_down_cross_buys_puts():
