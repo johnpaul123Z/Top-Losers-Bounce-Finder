@@ -11,10 +11,11 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from options_bot.broker import AlpacaPaperBroker, OptionsApiGap, PaperOnlyError, in_regular_hours
+from options_bot.broker import AlpacaPaperBroker, OptionsApiGap, PaperOnlyError, in_regular_hours, ET
 from options_bot.config import BotConfig, load_config
 from options_bot.indicators import add_indicators
 from options_bot.logging_utils import log_event, setup_logging
+from options_bot.signals import had_prior_session_ema_up_cross
 from options_bot.sizing import size_after_pnl
 from options_bot.state import BotState, load_state, save_state
 from options_bot.strategy import Decision, OpenPosition, evaluate, position_pnl
@@ -65,6 +66,15 @@ class OptionsBot:
         if position and mark is None and self.broker and position.symbol:
             mark = self.broker.option_mark(position.symbol)
 
+        session_date = _session_date(frame.index[-1])
+        already_used_session = bool(
+            self.cfg.first_cross_only
+            and (
+                had_prior_session_ema_up_cross(frame)
+                or self.state.session_trade_date == session_date
+            )
+        )
+
         decision = evaluate(
             prev_close=float(prev["close"]),
             close=float(last["close"]),
@@ -82,6 +92,7 @@ class OptionsBot:
             cfg=self.cfg,
             allow_exits=not just_entered,
             profits_secured=bool(self.state.profits_secured and self.cfg.halt_after_take_profit),
+            allow_new_entry=not already_used_session,
         )
         log_event(
             logger,
@@ -113,7 +124,7 @@ class OptionsBot:
                 self.state.last_bar_ts = bar_ts
             self.persist()
             return
-        if decision.action == "supertrend_exit":
+        if decision.action in {"supertrend_exit", "signal_exit"}:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
             if pnl is not None and pnl >= self.cfg.take_profit_dollars:
@@ -248,6 +259,10 @@ class OptionsBot:
         self.state.size = qty
         self.state.last_trade = {"side": "buy", "symbol": symbol, "qty": qty, "entered_this_bar": True}
         if bar_ts:
+            self.state.session_trade_date = _session_date(bar_ts)
+        elif self.cfg.first_cross_only:
+            self.state.session_trade_date = datetime.now(ET).date().isoformat()
+        if bar_ts:
             self.state.last_bar_ts = bar_ts
         self.persist()
 
@@ -340,6 +355,15 @@ class OptionsBot:
             except Exception as exc:  # noqa: BLE001 — keep the loop alive
                 log_event(logger, "error", error=str(exc))
             time.sleep(max(1.0, float(self.cfg.poll_seconds)))
+
+
+def _session_date(ts) -> Optional[str]:
+    if ts is None:
+        return None
+    stamp = pd.Timestamp(ts)
+    if stamp.tzinfo is None:
+        stamp = stamp.tz_localize("UTC")
+    return stamp.tz_convert(ET).date().isoformat()
 
 
 def _opt_float(value: Any) -> Optional[float]:

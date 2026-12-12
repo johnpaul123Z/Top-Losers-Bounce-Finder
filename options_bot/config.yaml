@@ -9,6 +9,8 @@ halt_after_take_profit: true
 starting_contracts: 1
 # Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
 max_contracts: 20
+# Only the first 200-EMA cross of the regular session. No afternoon chase, no reverse chain.
+first_cross_only: true
 # Supertrend is an exit. Set true to also require a bullish Supertrend
 # before the first EMA-up call entry.
 require_supertrend_agree_on_entry: false
