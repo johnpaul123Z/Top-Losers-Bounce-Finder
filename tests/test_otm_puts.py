@@ -25,7 +25,7 @@ def test_pick_strike_modes():
     assert pick_strike(STRIKES, 100.0, "put", mode="otm", otm_steps=2) == 98.0
 
 
-def test_losing_call_flips_to_two_otm_puts():
+def test_losing_call_flips_to_otm_puts():
     cfg = BotConfig()
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00, symbol="QQQcall")
     decision = evaluate(
@@ -46,7 +46,7 @@ def test_losing_call_flips_to_two_otm_puts():
     )
     assert decision.action == "flip_to_puts"
     assert decision.option_type == "put"
-    assert decision.qty == 2
+    assert decision.qty == 4
     assert "OTM" in decision.reason
 
 

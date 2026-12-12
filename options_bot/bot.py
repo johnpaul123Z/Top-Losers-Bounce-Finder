@@ -55,7 +55,7 @@ class OptionsBot:
         save_state(self.cfg.state_path, self.state)
 
     def reset_size_if_new_session(self, session_date: Optional[str]) -> None:
-        """Martingale size starts at 1 each ET regular session."""
+        """Size starts at starting_contracts each ET regular session."""
         if not session_date or self.state.size_session_date == session_date:
             return
         old = self.state.size
@@ -68,7 +68,7 @@ class OptionsBot:
                 old=old,
                 new=self.state.size,
                 session_date=session_date,
-                reason="new trading day; size back to 1",
+                reason=f"new trading day; size back to {self.cfg.starting_contracts}",
             )
 
     def process_bars(
@@ -229,6 +229,7 @@ class OptionsBot:
             take_profit_dollars=self.cfg.take_profit_dollars,
             starting_contracts=self.cfg.starting_contracts,
             max_contracts=self.cfg.max_contracts,
+            size_step=self.cfg.size_step,
         )
         if forced_tp:
             new = self.cfg.starting_contracts

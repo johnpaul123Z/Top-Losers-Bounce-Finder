@@ -29,7 +29,7 @@ def test_losing_call_reverses_to_puts_on_ema_down():
     decision = _eval(position=pos, mark=1.40)
     assert decision.action == "flip_to_puts"
     assert decision.option_type == "put"
-    assert decision.qty == 2
+    assert decision.qty == 4
 
 
 def test_winning_call_does_not_sell_on_ema_down():
@@ -50,7 +50,7 @@ def test_losing_put_reverses_to_calls_on_ema_up():
     )
     assert decision.action == "flip_to_calls"
     assert decision.option_type == "call"
-    assert decision.qty == 2
+    assert decision.qty == 4
 
 
 def test_first_cross_blocks_later_entry():

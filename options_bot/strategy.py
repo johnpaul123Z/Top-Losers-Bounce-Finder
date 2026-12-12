@@ -166,12 +166,13 @@ def evaluate(
                     take_profit_dollars=cfg.take_profit_dollars,
                     starting_contracts=cfg.starting_contracts,
                     max_contracts=cfg.max_contracts,
+                    size_step=cfg.size_step,
                 )
                 return Decision(
                     action="flip_to_puts",
                     reason=(
                         "losing call and 1m close crossed down through 200 EMA; "
-                        f"reverse into {next_qty} 2-strike OTM put(s) (martingale double)"
+                        f"reverse into {next_qty} 2-strike OTM put(s) (+{cfg.size_step})"
                     ),
                     qty=next_qty,
                     option_type="put",
@@ -185,10 +186,14 @@ def evaluate(
                     take_profit_dollars=cfg.take_profit_dollars,
                     starting_contracts=cfg.starting_contracts,
                     max_contracts=cfg.max_contracts,
+                    size_step=cfg.size_step,
                 )
                 return Decision(
                     action="flip_to_calls",
-                    reason="losing put and 1m close crossed up through 200 EMA; reverse into doubled 2-strike OTM calls",
+                    reason=(
+                        "losing put and 1m close crossed up through 200 EMA; "
+                        f"reverse into {next_qty} 2-strike OTM call(s) (+{cfg.size_step})"
+                    ),
                     qty=next_qty,
                     option_type="call",
                     signals=signals,

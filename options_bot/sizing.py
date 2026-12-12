@@ -6,23 +6,25 @@ def next_size(
     *,
     last_was_loss: bool,
     hit_take_profit: bool,
-    starting_contracts: int = 1,
-    max_contracts: int = 100,
+    starting_contracts: int = 3,
+    max_contracts: int = 25,
+    size_step: int = 3,
 ) -> int:
-    """Martingale size after a closed trade.
+    """Size after a closed trade.
 
     - Winning take-profit (+$100) resets to starting_contracts.
-    - A losing exit doubles, capped at max_contracts.
+    - A losing exit adds size_step, capped at max_contracts (3, 6, 9, … 25).
     - Any other result (small winner, breakeven) keeps current_size.
     """
     start = max(1, int(starting_contracts))
     cap = max(start, int(max_contracts))
-    size = max(start, int(current_size))
+    step = max(1, int(size_step))
+    size = max(1, int(current_size))
     if hit_take_profit:
         return start
     if last_was_loss:
-        return min(size * 2, cap)
-    return min(size, cap)
+        return min(size + step, cap)
+    return min(max(size, start), cap)
 
 
 def size_after_pnl(
@@ -30,8 +32,9 @@ def size_after_pnl(
     pnl: float,
     *,
     take_profit_dollars: float = 100.0,
-    starting_contracts: int = 1,
-    max_contracts: int = 100,
+    starting_contracts: int = 3,
+    max_contracts: int = 25,
+    size_step: int = 3,
 ) -> int:
     hit_tp = pnl >= take_profit_dollars
     last_was_loss = pnl < 0
@@ -41,4 +44,5 @@ def size_after_pnl(
         hit_take_profit=hit_tp,
         starting_contracts=starting_contracts,
         max_contracts=max_contracts,
+        size_step=size_step,
     )

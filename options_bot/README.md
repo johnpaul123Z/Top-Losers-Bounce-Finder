@@ -6,7 +6,7 @@ Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service
 
 ## Risk warning
 
-Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close). If a trade is **losing** and EMA crosses the other way, it **sells and reverses** (martingale `1 → 2 → 4 → 8 → 16 → 32 → 64 → 100`). Size **resets to 1 each trading day**. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
+Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close). If a trade is **losing** and EMA crosses the other way, it **sells and reverses** (`3 → 6 → 9 → 12 → … → 25`, add 3 each loss). Size **resets to 3 each trading day**. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
 
 ## Run on your laptop
 
@@ -43,10 +43,10 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **1**.
 
-1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. After a Supertrend flatten, a later cross the same day can enter again.
+1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys **3** near-term **2-strike OTM** options: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. After a Supertrend flatten, a later cross the same day can enter again.
 2. **No premarket level exits.** Premarket high/low are not sell targets or stops.
 3. **No $100 take-profit.** A winning EMA cross does **not** sell.
-4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (doubled, still 2-strike OTM). Size resets to **1** at the next session open.
+4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (**+3 contracts**, still 2-strike OTM, cap **25**). Size resets to **3** at the next session open.
 5. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade (no reverse).
 6. **No overnight holds.** Any open option is sold at **15:59 ET / 2:59 CT**.
 7. **One open options position at a time.** 0DTE skipped after `15:00` ET.
