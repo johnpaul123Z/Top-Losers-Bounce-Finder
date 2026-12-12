@@ -7,10 +7,11 @@ take_profit_dollars: 100.0
 # Do not sell at +$100. Sell on Supertrend, or reverse on a losing EMA cross.
 use_take_profit: false
 halt_after_take_profit: false
-starting_contracts: 1
-# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 32 → 64 → 100
-max_contracts: 100
-# New EMA-cross entries allowed all regular session. Losing reverse still doubles.
+starting_contracts: 3
+# After a losing reverse, add this many contracts: 3 → 6 → 9 → 12 → … → 25
+size_step: 3
+max_contracts: 25
+# New EMA-cross entries allowed all regular session. Losing reverse adds size_step.
 first_cross_only: false
 # 8:30 CT open through the RTH close (3:00 CT / 4:00 ET). 3:30 CT is after the bell.
 entry_window_end_et: "16:00"

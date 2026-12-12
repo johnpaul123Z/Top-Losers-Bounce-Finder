@@ -213,6 +213,8 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "lastBarTs": state.last_bar_ts,
             "takeProfitDollars": cfg.take_profit_dollars,
             "useTakeProfit": bool(cfg.use_take_profit),
+            "startingContracts": cfg.starting_contracts,
+            "sizeStep": cfg.size_step,
             "maxContracts": cfg.max_contracts,
             "firstCrossOnly": bool(cfg.first_cross_only),
             "otmSteps": cfg.otm_steps,
