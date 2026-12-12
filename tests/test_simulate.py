@@ -3,8 +3,7 @@ from options_bot.config import BotConfig
 
 
 def test_simulate_emits_call_entry_on_ema_cross():
-    cfg = BotConfig()
-    decision = simulate_once(cfg)
+    decision = simulate_once(BotConfig())
     assert decision.action == "enter_call"
-    assert decision.qty == cfg.starting_contracts
+    assert decision.qty == 1
     assert decision.signals.get("ema_cross") == "above"

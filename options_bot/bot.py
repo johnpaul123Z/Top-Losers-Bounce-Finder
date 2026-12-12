@@ -111,11 +111,13 @@ class OptionsBot:
             self.cfg.session_start_et,
             self.cfg.entry_window_end_et,
         )
-        flatten = is_session_flatten(frame.index[-1], self.cfg.session_flatten_et)
-        if position is not None and self.state.last_bar_ts:
-            prior_session = _session_date(self.state.last_bar_ts)
-            if prior_session and session_date and prior_session != session_date:
-                flatten = True
+        flatten = False
+        if self.cfg.use_session_flatten:
+            flatten = is_session_flatten(frame.index[-1], self.cfg.session_flatten_et)
+            if position is not None and self.state.last_bar_ts:
+                prior_session = _session_date(self.state.last_bar_ts)
+                if prior_session and session_date and prior_session != session_date:
+                    flatten = True
         pmh = pml = None
         if self.cfg.use_premarket_levels and session_date:
             from datetime import date as _date
@@ -229,7 +231,6 @@ class OptionsBot:
             take_profit_dollars=self.cfg.take_profit_dollars,
             starting_contracts=self.cfg.starting_contracts,
             max_contracts=self.cfg.max_contracts,
-            size_step=self.cfg.size_step,
         )
         if forced_tp:
             new = self.cfg.starting_contracts

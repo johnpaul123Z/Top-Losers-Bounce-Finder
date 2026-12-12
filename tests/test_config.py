@@ -39,9 +39,9 @@ def test_yaml_defaults_include_otm_puts():
     assert cfg.take_profit_dollars == 100.0
     assert cfg.use_take_profit is False
     assert cfg.halt_after_take_profit is False
-    assert cfg.starting_contracts == 3
-    assert cfg.size_step == 3
-    assert cfg.max_contracts == 25
+    assert cfg.starting_contracts == 1
+    assert cfg.max_contracts == 20
+    assert cfg.use_session_flatten is False
     assert cfg.first_cross_only is False
     assert cfg.entry_window_end_et == "16:00"
     assert cfg.use_premarket_levels is False

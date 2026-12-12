@@ -79,7 +79,7 @@ def evaluate(
 
     Entry: 1m EMA cross in regular hours (9:30–16:00 ET / 8:30 CT–close).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
-    Supertrend flip/tag exits. Flatten at the session close; no overnight holds.
+    Supertrend flip/tag exits. Overnight holds are allowed unless flatten is on.
     No $100 take-profit and no premarket high/low sells. A winning EMA cross does
     not sell. A losing opposite EMA cross sells and reverses.
     """
@@ -166,13 +166,12 @@ def evaluate(
                     take_profit_dollars=cfg.take_profit_dollars,
                     starting_contracts=cfg.starting_contracts,
                     max_contracts=cfg.max_contracts,
-                    size_step=cfg.size_step,
                 )
                 return Decision(
                     action="flip_to_puts",
                     reason=(
                         "losing call and 1m close crossed down through 200 EMA; "
-                        f"reverse into {next_qty} 2-strike OTM put(s) (+{cfg.size_step})"
+                        f"reverse into {next_qty} 2-strike OTM put(s) (martingale double)"
                     ),
                     qty=next_qty,
                     option_type="put",
@@ -186,14 +185,10 @@ def evaluate(
                     take_profit_dollars=cfg.take_profit_dollars,
                     starting_contracts=cfg.starting_contracts,
                     max_contracts=cfg.max_contracts,
-                    size_step=cfg.size_step,
                 )
                 return Decision(
                     action="flip_to_calls",
-                    reason=(
-                        "losing put and 1m close crossed up through 200 EMA; "
-                        f"reverse into {next_qty} 2-strike OTM call(s) (+{cfg.size_step})"
-                    ),
+                    reason="losing put and 1m close crossed up through 200 EMA; reverse into doubled 2-strike OTM calls",
                     qty=next_qty,
                     option_type="call",
                     signals=signals,

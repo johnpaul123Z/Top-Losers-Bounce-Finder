@@ -19,10 +19,8 @@ class BotConfig:
     take_profit_dollars: float = 100.0
     use_take_profit: bool = False
     halt_after_take_profit: bool = False
-    starting_contracts: int = 3
-    # After a losing reverse, add this many contracts (not a double).
-    size_step: int = 3
-    max_contracts: int = 25
+    starting_contracts: int = 1
+    max_contracts: int = 20
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False
     # 09:30–16:00 ET is 8:30 CT open through the RTH close (3:00 CT).
@@ -36,7 +34,8 @@ class BotConfig:
     zero_dte_cutoff_et: str = "15:00"
     session_start_et: str = "09:30"
     session_end_et: str = "16:00"
-    # Flatten any open option on this ET minute so nothing is held overnight.
+    # Best year held overnight. Set true to sell at session_flatten_et.
+    use_session_flatten: bool = False
     session_flatten_et: str = "15:59"
     bar_lookback_minutes: int = 500
     # Every buy is 2 strikes out of the money (calls above spot, puts below).
@@ -99,8 +98,6 @@ def load_config(path: str | Path | None = None) -> BotConfig:
         raise ValueError("max_contracts must be >= starting_contracts")
     if cfg.starting_contracts < 1:
         raise ValueError("starting_contracts must be >= 1")
-    if cfg.size_step < 1:
-        raise ValueError("size_step must be >= 1")
     cfg.call_strike_mode = str(cfg.call_strike_mode or "atm").lower()
     cfg.put_strike_mode = str(cfg.put_strike_mode or "otm").lower()
     for mode_name, mode in (("call_strike_mode", cfg.call_strike_mode), ("put_strike_mode", cfg.put_strike_mode)):
