@@ -22,6 +22,7 @@ class BotState:
     profits_secured: bool = False
     halted_at: Optional[str] = None
     session_trade_date: Optional[str] = None
+    size_session_date: Optional[str] = None
     premarket_high: Optional[float] = None
     premarket_low: Optional[float] = None
     updated_at: Optional[str] = None
@@ -65,6 +66,7 @@ def load_state(path: str | Path, starting_size: int = 1) -> BotState:
         profits_secured=bool(raw.get("profits_secured")),
         halted_at=raw.get("halted_at"),
         session_trade_date=raw.get("session_trade_date"),
+        size_session_date=raw.get("size_session_date"),
         premarket_high=raw.get("premarket_high"),
         premarket_low=raw.get("premarket_low"),
         updated_at=raw.get("updated_at"),

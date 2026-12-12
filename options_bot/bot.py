@@ -54,6 +54,23 @@ class OptionsBot:
     def persist(self) -> None:
         save_state(self.cfg.state_path, self.state)
 
+    def reset_size_if_new_session(self, session_date: Optional[str]) -> None:
+        """Martingale size starts at 1 each ET regular session."""
+        if not session_date or self.state.size_session_date == session_date:
+            return
+        old = self.state.size
+        self.state.size = self.cfg.starting_contracts
+        self.state.size_session_date = session_date
+        if old != self.state.size:
+            log_event(
+                logger,
+                "size_reset",
+                old=old,
+                new=self.state.size,
+                session_date=session_date,
+                reason="new trading day; size back to 1",
+            )
+
     def process_bars(
         self, bars: pd.DataFrame, *, mark: Optional[float] = None, raw_bars: Optional[pd.DataFrame] = None
     ) -> Decision:
@@ -77,6 +94,7 @@ class OptionsBot:
             mark = self.broker.option_mark(position.symbol)
 
         session_date = _session_date(frame.index[-1])
+        self.reset_size_if_new_session(session_date)
         already_used_session = bool(
             self.cfg.first_cross_only
             and (
