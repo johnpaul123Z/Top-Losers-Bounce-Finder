@@ -31,6 +31,8 @@ max_dte: 10
 zero_dte_cutoff_et: "15:00"
 session_start_et: "09:30"
 session_end_et: "16:00"
+# Sell any open option at 15:59 ET (2:59 CT). Do not hold overnight.
+session_flatten_et: "15:59"
 bar_lookback_minutes: 500
 state_path: data/options_bot_state.json
 log_path: data/options_bot.log

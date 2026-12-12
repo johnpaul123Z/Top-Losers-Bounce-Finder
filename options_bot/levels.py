@@ -30,6 +30,14 @@ def in_entry_window(ts, session_start_et: str, entry_window_end_et: str) -> bool
     return start <= stamp.time() < end
 
 
+def is_session_flatten(ts, flatten_et: str = "15:59") -> bool:
+    """True on the last regular-hours minute(s); flatten so nothing is held overnight."""
+    stamp = et_stamp(ts)
+    if stamp.weekday() >= 5:
+        return False
+    return stamp.time() >= _parse_hhmm(flatten_et)
+
+
 def premarket_high_low(
     bars,
     session_date: date,

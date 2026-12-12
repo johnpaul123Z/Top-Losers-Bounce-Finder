@@ -34,6 +34,8 @@ class BotConfig:
     zero_dte_cutoff_et: str = "15:00"
     session_start_et: str = "09:30"
     session_end_et: str = "16:00"
+    # Flatten any open option on this ET minute so nothing is held overnight.
+    session_flatten_et: str = "15:59"
     bar_lookback_minutes: int = 500
     # Every buy is 2 strikes out of the money (calls above spot, puts below).
     call_strike_mode: str = "otm"

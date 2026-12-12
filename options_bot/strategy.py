@@ -36,6 +36,7 @@ class Decision:
             "supertrend_exit",
             "signal_exit",
             "level_exit",
+            "session_exit",
             "flip_to_puts",
             "flip_to_calls",
         }
@@ -70,6 +71,7 @@ def evaluate(
     profits_secured: bool = False,
     allow_new_entry: bool = True,
     in_entry_window: bool = True,
+    session_flatten: bool = False,
     premarket_high: Optional[float] = None,
     premarket_low: Optional[float] = None,
 ) -> Decision:
@@ -77,8 +79,9 @@ def evaluate(
 
     Entry: 1m EMA cross in regular hours (9:30–16:00 ET / 8:30 CT–close).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
-    Supertrend flip/tag exits. No $100 take-profit and no premarket high/low sells.
-    A winning EMA cross does not sell. A losing opposite EMA cross sells and reverses.
+    Supertrend flip/tag exits. Flatten at the session close; no overnight holds.
+    No $100 take-profit and no premarket high/low sells. A winning EMA cross does
+    not sell. A losing opposite EMA cross sells and reverses.
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     st_flip = _st_flip(prev_st_direction, st_direction)
@@ -100,6 +103,7 @@ def evaluate(
         "premarket_high": premarket_high,
         "premarket_low": premarket_low,
         "in_entry_window": in_entry_window,
+        "session_flatten": session_flatten,
     }
 
     pnl: Optional[float] = None
@@ -114,6 +118,15 @@ def evaluate(
         signals["position_qty"] = position.qty
 
     if position is not None and allow_exits:
+        if session_flatten:
+            return Decision(
+                action="session_exit",
+                reason="regular session ending; flatten, no overnight hold",
+                qty=position.qty,
+                option_type=position.option_type,
+                signals=signals,
+            )
+
         if (
             cfg.use_take_profit
             and pnl is not None
@@ -224,6 +237,13 @@ def evaluate(
         return Decision(
             action="hold",
             reason="outside regular hours (8:30 CT–close); no new entries",
+            signals=signals,
+        )
+
+    if session_flatten:
+        return Decision(
+            action="hold",
+            reason="session ending; no new entries overnight",
             signals=signals,
         )
 

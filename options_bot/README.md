@@ -48,7 +48,8 @@ Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours
 3. **No $100 take-profit.** A winning EMA cross does **not** sell.
 4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (doubled, still 2-strike OTM). Size resets to **1** at the next session open.
 5. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade (no reverse).
-6. **One open options position at a time.** 0DTE skipped after `15:00` ET.
+6. **No overnight holds.** Any open option is sold at **15:59 ET / 2:59 CT**.
+7. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page
 
