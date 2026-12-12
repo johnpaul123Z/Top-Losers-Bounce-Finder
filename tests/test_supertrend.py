@@ -104,7 +104,7 @@ def test_put_exits_when_price_tags_supertrend_high():
     assert "high/resistance" in decision.reason
 
 
-def test_call_entry_requires_bullish_supertrend():
+def test_supertrend_is_not_an_entry_filter():
     decision = _eval(
         position=None,
         prev_close=99.0,
@@ -113,48 +113,18 @@ def test_call_entry_requires_bullish_supertrend():
         ema=100.0,
         st_direction=-1.0,
         prev_st_direction=-1.0,
-    )
-    assert decision.action == "hold"
-    assert "Supertrend is not bullish" in decision.reason
-
-
-def test_put_entry_requires_bearish_supertrend():
-    decision = _eval(
-        position=None,
-        prev_close=101.0,
-        close=99.0,
-        prev_ema=100.0,
-        ema=100.0,
-        st_direction=1.0,
-        prev_st_direction=1.0,
-    )
-    assert decision.action == "hold"
-    assert "Supertrend is not bearish" in decision.reason
-
-
-def test_call_enters_when_ema_up_and_supertrend_bullish():
-    decision = _eval(
-        position=None,
-        prev_close=99.0,
-        close=101.0,
-        prev_ema=100.0,
-        ema=100.0,
-        st_direction=1.0,
-        prev_st_direction=1.0,
     )
     assert decision.action == "enter_call"
-    assert "Supertrend bullish" in decision.reason
 
 
-def test_put_enters_when_ema_down_and_supertrend_bearish():
+def test_put_enters_on_ema_down_even_if_supertrend_is_bullish():
     decision = _eval(
         position=None,
         prev_close=101.0,
         close=99.0,
         prev_ema=100.0,
         ema=100.0,
-        st_direction=-1.0,
-        prev_st_direction=-1.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
     )
     assert decision.action == "enter_put"
-    assert "Supertrend bearish" in decision.reason

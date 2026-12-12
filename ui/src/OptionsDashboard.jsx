@@ -193,7 +193,7 @@ function OptionsDashboard({ embedded = false }) {
                   <strong>
                     {data.bot?.firstCrossOnly === false
                       ? `Martingale ${data.bot?.size} / max ${data.bot?.maxContracts}`
-                      : "First EMA + Supertrend at the 8:30 CT open"}
+                      : "First EMA cross at the 8:30 CT open"}
                   </strong>
                 </li>
                 <li>
