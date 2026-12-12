@@ -15,7 +15,7 @@ class BotConfig:
     underlying: str = "QQQ"
     ema_length: int = 200
     supertrend_atr_period: int = 10
-    supertrend_multiplier: float = 4.0
+    supertrend_multiplier: float = 1.0
     take_profit_dollars: float = 100.0
     use_take_profit: bool = False
     halt_after_take_profit: bool = False
@@ -34,8 +34,8 @@ class BotConfig:
     zero_dte_cutoff_et: str = "15:00"
     session_start_et: str = "09:30"
     session_end_et: str = "16:00"
-    # Best year held overnight. Set true to sell at session_flatten_et.
-    use_session_flatten: bool = False
+    # Sell any open option at session_flatten_et. Options are not held overnight.
+    use_session_flatten: bool = True
     session_flatten_et: str = "15:59"
     bar_lookback_minutes: int = 500
     # Every buy is 2 strikes out of the money (calls above spot, puts below).

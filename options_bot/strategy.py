@@ -79,7 +79,7 @@ def evaluate(
 
     Entry: 1m EMA cross in regular hours (9:30–16:00 ET / 8:30 CT–close).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
-    Supertrend flip/tag exits. Overnight holds are allowed unless flatten is on.
+    Supertrend flip/tag exits. Flatten at the session close; no overnight holds.
     No $100 take-profit and no premarket high/low sells. A winning EMA cross does
     not sell. A losing opposite EMA cross sells and reverses.
     """
