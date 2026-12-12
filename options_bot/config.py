@@ -17,10 +17,11 @@ class BotConfig:
     supertrend_atr_period: int = 10
     supertrend_multiplier: float = 3.0
     take_profit_dollars: float = 100.0
-    halt_after_take_profit: bool = True
+    use_take_profit: bool = False
+    halt_after_take_profit: bool = False
     starting_contracts: int = 1
     max_contracts: int = 20
-    # One trade per session: first 1m close across the 200 EMA, then exit. No martingale reverses.
+    # One new entry per session (8:30 CT EMA cross). Losing opposite crosses reverse (martingale).
     first_cross_only: bool = True
     # First cross must fall in this window (ET). 09:30–10:00 is 8:30–9:00 CT, at the open.
     entry_window_end_et: str = "10:00"

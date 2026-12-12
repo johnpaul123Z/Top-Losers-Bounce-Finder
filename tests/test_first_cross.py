@@ -24,18 +24,33 @@ def _eval(**kwargs):
     return evaluate(**base)
 
 
-def test_first_cross_exits_losing_call_without_reversing():
+def test_losing_call_reverses_to_puts_on_ema_down():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00, symbol="QQQcall")
     decision = _eval(position=pos, mark=1.40)
-    assert decision.action == "signal_exit"
-    assert decision.option_type == "call"
-    assert decision.qty == 1
+    assert decision.action == "flip_to_puts"
+    assert decision.option_type == "put"
+    assert decision.qty == 2
 
 
-def test_first_cross_exits_on_ema_down_even_if_winning():
+def test_winning_call_does_not_sell_on_ema_down():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(position=pos, mark=2.50)
-    assert decision.action == "signal_exit"
+    assert decision.action == "hold"
+
+
+def test_losing_put_reverses_to_calls_on_ema_up():
+    pos = OpenPosition(option_type="put", qty=1, entry_price=2.00)
+    decision = _eval(
+        position=pos,
+        mark=1.40,
+        prev_close=99.0,
+        close=101.0,
+        prev_ema=100.0,
+        ema=100.0,
+    )
+    assert decision.action == "flip_to_calls"
+    assert decision.option_type == "call"
+    assert decision.qty == 2
 
 
 def test_first_cross_blocks_later_entry():

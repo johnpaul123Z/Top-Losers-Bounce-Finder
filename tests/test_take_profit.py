@@ -37,20 +37,26 @@ def test_call_pnl_one_contract():
     assert position_pnl(pos, 2.99) == pytest.approx(99.0)
 
 
-def test_evaluate_exits_at_plus_100():
+def test_evaluate_does_not_exit_at_plus_100_by_default():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(position=pos, mark=3.00)
+    assert decision.action != "take_profit"
+
+
+def test_evaluate_exits_at_plus_100_when_enabled():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
+    decision = _eval(position=pos, mark=3.00, cfg=BotConfig(use_take_profit=True))
     assert decision.action == "take_profit"
     assert decision.qty == 1
 
 
 def test_evaluate_holds_at_plus_99():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
-    decision = _eval(position=pos, mark=2.99)
+    decision = _eval(position=pos, mark=2.99, cfg=BotConfig(use_take_profit=True))
     assert decision.action != "take_profit"
 
 
-def test_take_profit_beats_ema_down_cross():
+def test_take_profit_beats_ema_down_cross_when_enabled():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(
         position=pos,
@@ -59,6 +65,7 @@ def test_take_profit_beats_ema_down_cross():
         close=99.0,
         prev_ema=100.0,
         ema=100.0,
+        cfg=BotConfig(use_take_profit=True),
     )
     assert decision.action == "take_profit"
 
@@ -78,7 +85,12 @@ def test_no_new_entries_after_profits_secured():
 
 def test_halt_does_not_block_take_profit_exit():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
-    decision = _eval(position=pos, mark=3.00, profits_secured=True)
+    decision = _eval(
+        position=pos,
+        mark=3.00,
+        profits_secured=True,
+        cfg=BotConfig(use_take_profit=True),
+    )
     assert decision.action == "take_profit"
 
 

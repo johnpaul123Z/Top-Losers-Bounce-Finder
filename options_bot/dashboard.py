@@ -213,6 +213,7 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "haltedAt": state.halted_at,
             "lastBarTs": state.last_bar_ts,
             "takeProfitDollars": cfg.take_profit_dollars,
+            "useTakeProfit": bool(cfg.use_take_profit),
             "maxContracts": cfg.max_contracts,
             "firstCrossOnly": bool(cfg.first_cross_only),
             "sessionTradeDate": state.session_trade_date,
