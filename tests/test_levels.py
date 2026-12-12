@@ -50,7 +50,7 @@ def test_already_above_premarket_high_does_not_target():
     assert why is None
 
 
-def test_evaluate_level_exit_beats_ema_hold():
+def test_evaluate_does_not_take_profit_or_stop_on_premarket():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
     decision = evaluate(
         prev_close=508.0,
@@ -70,7 +70,9 @@ def test_evaluate_level_exit_beats_ema_hold():
         premarket_high=510.0,
         premarket_low=500.0,
     )
-    assert decision.action == "level_exit"
+    assert decision.action == "hold"
+    assert decision.action != "level_exit"
+    assert decision.action != "take_profit"
 
 
 def test_late_cross_does_not_enter():

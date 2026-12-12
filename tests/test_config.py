@@ -43,7 +43,7 @@ def test_yaml_defaults_include_otm_puts():
     assert cfg.max_contracts == 20
     assert cfg.first_cross_only is True
     assert cfg.entry_window_end_et == "10:00"
-    assert cfg.use_premarket_levels is True
+    assert cfg.use_premarket_levels is False
     assert cfg.require_supertrend_agree_on_entry is False
     assert cfg.call_strike_mode == "otm"
     assert cfg.put_strike_mode == "otm"

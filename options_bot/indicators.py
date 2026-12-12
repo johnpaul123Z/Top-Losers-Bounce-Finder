@@ -30,7 +30,7 @@ def supertrend(
     period: int = 7,
     multiplier: float = 1.0,
 ) -> pd.DataFrame:
-    """Supertrend (ATR period 7, multiplier 1). Sells and take-profits use these levels.
+    """Supertrend (ATR period 7, multiplier 1). Take-profit only; never stops a loser.
 
     direction: 1 = bullish (line is support / lower), -1 = bearish (line is resistance / high).
     """

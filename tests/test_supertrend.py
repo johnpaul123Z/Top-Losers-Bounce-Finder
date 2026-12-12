@@ -48,7 +48,7 @@ def test_supertrend_flips_bearish_after_drop():
     assert float(st["supertrend"].iloc[-1]) >= float(close.iloc[-1])
 
 
-def test_call_exits_when_supertrend_flips_bearish():
+def test_supertrend_does_not_stop_a_losing_call_on_bearish_flip():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
     decision = _eval(
         position=pos,
@@ -58,11 +58,12 @@ def test_call_exits_when_supertrend_flips_bearish():
         low=100.5,
         st_lower=99.0,
     )
-    assert decision.action == "supertrend_exit"
-    assert "flipped bearish" in decision.reason
+    assert decision.action == "hold"
+    assert decision.action != "supertrend_exit"
+    assert decision.action != "take_profit"
 
 
-def test_call_exits_when_price_tags_supertrend_lower():
+def test_supertrend_does_not_stop_a_losing_call_on_lower_tag():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
     decision = _eval(
         position=pos,
@@ -72,11 +73,11 @@ def test_call_exits_when_price_tags_supertrend_lower():
         low=98.5,
         st_lower=99.0,
     )
-    assert decision.action == "supertrend_exit"
-    assert "lower/support" in decision.reason
+    assert decision.action == "hold"
+    assert decision.action != "supertrend_exit"
 
 
-def test_put_exits_when_supertrend_flips_bullish():
+def test_supertrend_does_not_stop_a_losing_put_on_bullish_flip():
     pos = OpenPosition(option_type="put", qty=2, entry_price=2.0)
     decision = _eval(
         position=pos,
@@ -86,11 +87,11 @@ def test_put_exits_when_supertrend_flips_bullish():
         high=101.0,
         st_upper=103.0,
     )
-    assert decision.action == "supertrend_exit"
-    assert "flipped bullish" in decision.reason
+    assert decision.action == "hold"
+    assert decision.action != "supertrend_exit"
 
 
-def test_put_exits_when_price_tags_supertrend_high():
+def test_supertrend_does_not_stop_a_losing_put_on_high_tag():
     pos = OpenPosition(option_type="put", qty=2, entry_price=2.0)
     decision = _eval(
         position=pos,
@@ -100,8 +101,8 @@ def test_put_exits_when_price_tags_supertrend_high():
         high=104.0,
         st_upper=103.0,
     )
-    assert decision.action == "supertrend_exit"
-    assert "high/resistance" in decision.reason
+    assert decision.action == "hold"
+    assert decision.action != "supertrend_exit"
 
 
 def test_winning_call_supertrend_flip_is_take_profit():
@@ -117,6 +118,67 @@ def test_winning_call_supertrend_flip_is_take_profit():
     assert decision.action == "take_profit"
     assert "Supertrend" in decision.reason
     assert "take-profit" in decision.reason
+
+
+def test_winning_call_supertrend_lower_tag_is_take_profit():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
+    decision = _eval(
+        position=pos,
+        mark=3.20,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        low=98.5,
+        st_lower=99.0,
+    )
+    assert decision.action == "take_profit"
+    assert "lower/support" in decision.reason
+
+
+def test_winning_put_supertrend_flip_is_take_profit():
+    pos = OpenPosition(option_type="put", qty=2, entry_price=2.0)
+    decision = _eval(
+        position=pos,
+        mark=3.50,
+        st_direction=1.0,
+        prev_st_direction=-1.0,
+        high=101.0,
+        st_upper=103.0,
+    )
+    assert decision.action == "take_profit"
+    assert "flipped bullish" in decision.reason
+
+
+def test_winning_put_supertrend_high_tag_is_take_profit():
+    pos = OpenPosition(option_type="put", qty=2, entry_price=2.0)
+    decision = _eval(
+        position=pos,
+        mark=3.50,
+        st_direction=-1.0,
+        prev_st_direction=-1.0,
+        high=104.0,
+        st_upper=103.0,
+    )
+    assert decision.action == "take_profit"
+    assert "high/resistance" in decision.reason
+
+
+def test_losing_ema_cross_takes_loss_even_if_supertrend_also_fires():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
+    decision = _eval(
+        position=pos,
+        mark=1.40,
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        st_direction=-1.0,
+        prev_st_direction=1.0,
+        low=100.5,
+        st_lower=99.0,
+    )
+    assert decision.action == "flip_to_puts"
+    assert decision.action != "supertrend_exit"
+    assert decision.action != "take_profit"
 
 
 def test_plus_100_without_supertrend_does_not_sell():

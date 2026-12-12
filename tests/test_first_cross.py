@@ -36,6 +36,22 @@ def test_winning_call_does_not_sell_on_ema_down():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(position=pos, mark=2.50)
     assert decision.action == "hold"
+    assert decision.action != "take_profit"
+
+
+def test_winning_put_does_not_sell_on_ema_up():
+    pos = OpenPosition(option_type="put", qty=1, entry_price=2.00)
+    decision = _eval(
+        position=pos,
+        mark=2.50,
+        prev_close=99.0,
+        close=101.0,
+        prev_ema=100.0,
+        ema=100.0,
+    )
+    assert decision.action == "hold"
+    assert decision.action != "take_profit"
+    assert decision.action != "flip_to_calls"
 
 
 def test_losing_put_reverses_to_calls_on_ema_up():

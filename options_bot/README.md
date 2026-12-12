@@ -44,11 +44,10 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **7**, multiplier **1** (not 10/3). **Paper only.**
 
 1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later *new* entries that day are ignored.
-2. **Sells and take-profits follow Supertrend 7×1.** Long **calls** flatten on a **bearish Supertrend flip** or when the 1m **low tags Supertrend lower/support**. Long **puts** flatten on a **bullish Supertrend flip** or when the 1m **high tags Supertrend high/resistance**. If that Supertrend sell is profitable, it is a **take-profit**. If it is a loss, it is a Supertrend stop (no reverse).
-3. **No standalone +$100 take-profit.** A winning EMA cross does **not** sell.
-4. **Premarket levels.** After Supertrend, calls can still target the **premarket high** / stop at the **premarket low**; puts target the **premarket low** / stop at the **premarket high**. If the open is already through the target, that target is skipped.
-5. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way (and Supertrend has not already sold), sell and buy the opposite side (doubled, still 2-strike OTM).
-6. **One open options position at a time.** 0DTE skipped after `15:00` ET.
+2. **Take profit ONLY via Supertrend 7×1, and only if the option is winning.** Long **calls** take profit on a **bearish Supertrend flip** or when the 1m **low tags Supertrend lower/support**. Long **puts** take profit on a **bullish Supertrend flip** or when the 1m **high tags Supertrend high/resistance**. Supertrend **never** stops a loser.
+3. **Take loss ONLY via a 200 EMA opposite crossover, and only if the option is losing.** Sell the loser and reverse into the opposite 2-strike OTM side (martingale double). EMA **never** takes profit.
+4. **No other exits.** No standalone +$100 take-profit. Premarket high/low does **not** take profit or stop.
+5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page
 

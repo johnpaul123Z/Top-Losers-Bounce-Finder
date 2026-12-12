@@ -26,7 +26,7 @@ class BotConfig:
     # First cross must fall in this window (ET). 09:30–10:00 is 8:30–9:00 CT, at the open.
     entry_window_end_et: str = "10:00"
     premarket_start_et: str = "04:00"
-    use_premarket_levels: bool = True
+    use_premarket_levels: bool = False
     require_supertrend_agree_on_entry: bool = False
     option_multiplier: int = 100
     poll_seconds: float = 5.0
