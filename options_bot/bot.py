@@ -162,7 +162,11 @@ class OptionsBot:
         if decision.action in {"supertrend_exit", "signal_exit", "level_exit"}:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
-            if pnl is not None and pnl >= self.cfg.take_profit_dollars:
+            if (
+                self.cfg.use_take_profit
+                and pnl is not None
+                and pnl >= self.cfg.take_profit_dollars
+            ):
                 self._secure_profits(pnl, reason=decision.reason)
             if bar_ts:
                 self.state.last_bar_ts = bar_ts
@@ -192,7 +196,9 @@ class OptionsBot:
                 reason="pnl unknown; size reset on take-profit" if hit_take_profit else "pnl unknown; size unchanged",
             )
             return
-        forced_tp = hit_take_profit or pnl >= self.cfg.take_profit_dollars
+        forced_tp = bool(self.cfg.use_take_profit) and (
+            hit_take_profit or pnl >= self.cfg.take_profit_dollars
+        )
         new = size_after_pnl(
             old,
             pnl,

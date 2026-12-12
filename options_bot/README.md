@@ -6,7 +6,7 @@ Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service
 
 ## Risk warning
 
-Default is **one trade per session**: the first 1-minute close across the 200 EMA after 9:30 ET, then exit. It will not chase later crosses and it will not reverse into a martingale chain. If you turn `first_cross_only` off, martingale doubles after every losing exit (`1 → 2 → 4 → 8 → 16 → 20`) and a short losing streak can **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
+Default is **one new entry per session** at the 8:30 CT open (first 1-minute close across the 200 EMA). It will not chase later fresh entries. If that trade is **losing** and EMA crosses the other way, it **sells and reverses** (martingale `1 → 2 → 4 → 8 → 16 → 20`). A short losing streak can **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
 
 ## Run on your laptop
 
@@ -35,14 +35,7 @@ ALPACA_BASE_URL=https://paper-api.alpaca.markets
 ./run_options_bot.sh
 ```
 
-After a **$100 take-profit** the bot **halts** (no new entries until you resume):
-
-```bash
-.venv/bin/python -m options_bot --resume
-# or: ./run_options_bot.sh --resume
-```
-
-Useful extras: `--paper-check`, `--once`, `--once --dry-run`, `--simulate` (no keys).
+`--resume` clears a halt if you turn take-profit back on. Useful extras: `--paper-check`, `--once`, `--once --dry-run`, `--simulate` (no keys).
 
 Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitignored).
 
@@ -50,11 +43,12 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **3**.
 
-1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term ATM option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later crosses that day are ignored.
+1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term ATM option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later *new* entries that day are ignored.
 2. **Sell at premarket levels.** Calls target the **premarket high** and stop at the **premarket low**. Puts target the **premarket low** and stop at the **premarket high**. If the open is already through the target, that target is skipped so the trade is not stopped out immediately.
-3. **Take profit, then halt.** Exit when dollar PnL ≥ **$100**, then stop until `--resume`.
-4. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade. An opposite EMA cross also exits (no reverse).
-5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
+3. **No $100 take-profit.** A winning EMA cross does **not** sell.
+4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (doubled, puts 1-strike OTM).
+5. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade (no reverse).
+6. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page
 

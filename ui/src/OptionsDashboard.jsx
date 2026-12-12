@@ -193,14 +193,19 @@ function OptionsDashboard({ embedded = false }) {
                   <strong>
                     {data.bot?.firstCrossOnly === false
                       ? `Martingale ${data.bot?.size} / max ${data.bot?.maxContracts}`
-                      : "First EMA cross at the 8:30 CT open"}
+                      : "First EMA at 8:30 CT; reverse if losing on the opposite cross"}
                   </strong>
                 </li>
                 <li>
                   Premarket: high {data.bot?.premarketHigh != null ? money(data.bot.premarketHigh) : "—"} / low{" "}
                   {data.bot?.premarketLow != null ? money(data.bot.premarketLow) : "—"}
                 </li>
-                <li>Take profit: {money(data.bot?.takeProfitDollars, 0)} then halt</li>
+                <li>
+                  Take profit:{" "}
+                  {data.bot?.useTakeProfit
+                    ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
+                    : "off — sell at premarket / Supertrend, reverse if losing"}
+                </li>
                 <li>
                   Status:{" "}
                   <strong className={halted ? "down" : "up"}>

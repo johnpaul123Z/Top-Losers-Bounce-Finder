@@ -4,12 +4,14 @@ ema_length: 200
 supertrend_atr_period: 10
 supertrend_multiplier: 3.0
 take_profit_dollars: 100.0
-# After a $100 take-profit fill, stop all new entries until --resume or state is cleared.
-halt_after_take_profit: true
+# Do not sell at +$100. Sell at premarket levels / Supertrend, or reverse on a losing EMA cross.
+use_take_profit: false
+halt_after_take_profit: false
 starting_contracts: 1
 # Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
 max_contracts: 20
-# Only the first 200-EMA cross after the 9:30 ET / 8:30 CT open. No afternoon chase, no reverse chain.
+# One new entry: first 200-EMA cross after the 9:30 ET / 8:30 CT open. No afternoon chase.
+# If that trade is losing and EMA crosses the other way, sell and reverse (double).
 first_cross_only: true
 # Entries only from the open until this ET time (8:30–9:00 CT).
 entry_window_end_et: "10:00"

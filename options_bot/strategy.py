@@ -77,8 +77,8 @@ def evaluate(
 
     Entry: first 1m EMA cross in the opening window (9:30–10:00 ET / 8:30–9:00 CT).
     Up-cross buys calls; down-cross buys puts. Supertrend is not used to enter.
-    Premarket high/low are the sell levels; Supertrend flips and line tags also exit.
-    With first_cross_only, an opposite EMA cross just exits (no reverse / martingale).
+    Sell at premarket high/low or on a Supertrend flip/tag. No $100 take-profit.
+    A winning EMA cross does not sell. A losing opposite EMA cross sells and reverses.
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     st_flip = _st_flip(prev_st_direction, st_direction)
@@ -114,7 +114,11 @@ def evaluate(
         signals["position_qty"] = position.qty
 
     if position is not None and allow_exits:
-        if pnl is not None and take_profit_hit(pnl, cfg.take_profit_dollars):
+        if (
+            cfg.use_take_profit
+            and pnl is not None
+            and take_profit_hit(pnl, cfg.take_profit_dollars)
+        ):
             return Decision(
                 action="take_profit",
                 reason=f"position pnl ${pnl:.2f} >= ${cfg.take_profit_dollars:.2f} take profit",
@@ -141,20 +145,8 @@ def evaluate(
                     signals=signals,
                 )
 
-        if cfg.first_cross_only:
-            opposite = (position.option_type == "call" and cross == "below") or (
-                position.option_type == "put" and cross == "above"
-            )
-            if opposite:
-                return Decision(
-                    action="signal_exit",
-                    reason="first-cross trade: 1m close crossed back through 200 EMA; exit, no reverse",
-                    qty=position.qty,
-                    option_type=position.option_type,
-                    signals=signals,
-                )
-        elif not profits_secured:
-            if position.option_type == "call" and losing and cross == "below":
+        if losing and not profits_secured:
+            if position.option_type == "call" and cross == "below":
                 next_qty = size_after_pnl(
                     position.qty,
                     pnl or 0.0,
@@ -173,7 +165,7 @@ def evaluate(
                     signals=signals,
                 )
 
-            if position.option_type == "put" and losing and cross == "above":
+            if position.option_type == "put" and cross == "above":
                 next_qty = size_after_pnl(
                     position.qty,
                     pnl or 0.0,
