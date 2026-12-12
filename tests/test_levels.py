@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 
 from options_bot.config import BotConfig
-from options_bot.levels import in_entry_window, level_exit_reason, premarket_high_low
+from options_bot.levels import in_entry_window, is_session_flatten, level_exit_reason, premarket_high_low
 from options_bot.strategy import OpenPosition, evaluate
 
 
@@ -16,6 +16,9 @@ def test_entry_window_is_open_through_the_close():
     assert in_entry_window(afternoon, "09:30", "16:00") is True
     assert in_entry_window(last_rth, "09:30", "16:00") is True
     assert in_entry_window(after_close, "09:30", "16:00") is False
+    assert is_session_flatten(open_bar) is False
+    assert is_session_flatten(afternoon) is False
+    assert is_session_flatten(last_rth) is True
 
 
 def test_premarket_high_low():
@@ -162,3 +165,49 @@ def test_open_window_down_cross_buys_puts():
         in_entry_window=True,
     )
     assert decision.action == "enter_put"
+
+
+def test_session_flatten_closes_and_does_not_reverse():
+    pos = OpenPosition(option_type="call", qty=2, entry_price=2.00)
+    decision = evaluate(
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        low=98.8,
+        high=101.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=pos,
+        mark=1.40,
+        size=2,
+        cfg=BotConfig(),
+        session_flatten=True,
+    )
+    assert decision.action == "session_exit"
+    assert decision.qty == 2
+
+
+def test_session_flatten_blocks_new_entries():
+    decision = evaluate(
+        prev_close=99.0,
+        close=101.0,
+        prev_ema=100.0,
+        ema=100.0,
+        low=98.8,
+        high=101.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=None,
+        mark=None,
+        size=1,
+        cfg=BotConfig(),
+        in_entry_window=True,
+        session_flatten=True,
+    )
+    assert decision.action == "hold"
+    assert "overnight" in decision.reason

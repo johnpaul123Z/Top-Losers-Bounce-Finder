@@ -21,7 +21,7 @@ from options_bot.broker import (
 )
 from options_bot.config import BotConfig, load_config
 from options_bot.indicators import add_indicators
-from options_bot.levels import in_entry_window, premarket_high_low
+from options_bot.levels import in_entry_window, is_session_flatten, premarket_high_low
 from options_bot.logging_utils import log_event, setup_logging
 from options_bot.signals import had_prior_session_ema_cross
 from options_bot.sizing import size_after_pnl
@@ -111,6 +111,11 @@ class OptionsBot:
             self.cfg.session_start_et,
             self.cfg.entry_window_end_et,
         )
+        flatten = is_session_flatten(frame.index[-1], self.cfg.session_flatten_et)
+        if position is not None and self.state.last_bar_ts:
+            prior_session = _session_date(self.state.last_bar_ts)
+            if prior_session and session_date and prior_session != session_date:
+                flatten = True
         pmh = pml = None
         if self.cfg.use_premarket_levels and session_date:
             from datetime import date as _date
@@ -144,6 +149,7 @@ class OptionsBot:
             profits_secured=bool(self.state.profits_secured and self.cfg.halt_after_take_profit),
             allow_new_entry=not already_used_session,
             in_entry_window=window,
+            session_flatten=flatten,
             premarket_high=pmh,
             premarket_low=pml,
         )
@@ -177,7 +183,7 @@ class OptionsBot:
                 self.state.last_bar_ts = bar_ts
             self.persist()
             return
-        if decision.action in {"supertrend_exit", "signal_exit", "level_exit"}:
+        if decision.action in {"supertrend_exit", "signal_exit", "level_exit", "session_exit"}:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
             if (
