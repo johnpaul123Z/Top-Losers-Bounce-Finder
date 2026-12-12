@@ -132,10 +132,6 @@ function OptionsDashboard({ embedded = false }) {
               <p>Options total P/L</p>
               <h2 className={pnlClass(data.summary?.totalPnl)}>{money(data.summary?.totalPnl)}</h2>
             </article>
-            <article className="card stat">
-              <p>Account day P/L</p>
-              <h2 className={pnlClass(data.account?.dailyPnl)}>{money(data.account?.dailyPnl)}</h2>
-            </article>
           </section>
 
           <section className="grid split">
