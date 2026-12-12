@@ -200,7 +200,6 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "cash": round(_to_float(getattr(account, "cash", 0)), 2),
             "equity": round(equity, 2),
             "lastEquity": round(last_equity, 2),
-            "dailyPnl": round(equity - last_equity, 2),
             "buyingPower": round(_to_float(getattr(account, "buying_power", 0)), 2),
             "optionsBuyingPower": round(
                 _to_float(getattr(account, "options_buying_power", None) or getattr(account, "buying_power", 0)),
