@@ -41,13 +41,13 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 ## Strategy rules (implemented literally)
 
-Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **10**, multiplier **3**.
+Underlying: **QQQ**. Bars: **1-minute**. Indicator: **200 EMA** on regular hours. Supertrend: ATR period **7**, multiplier **1** (not 10/3). **Paper only.**
 
 1. **Buy at the open.** 8:30–9:00 CT (9:30–10:00 ET). The first 1m close **across the 200 EMA** buys **1** near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. Supertrend is **not** used to enter. Later *new* entries that day are ignored.
-2. **Sell at premarket levels.** Calls target the **premarket high** and stop at the **premarket low**. Puts target the **premarket low** and stop at the **premarket high**. If the open is already through the target, that target is skipped so the trade is not stopped out immediately.
-3. **No $100 take-profit.** A winning EMA cross does **not** sell.
-4. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way, sell and buy the opposite side (doubled, still 2-strike OTM).
-5. **Supertrend exits.** A Supertrend flip against the position, or price tagging the Supertrend line, flattens the trade (no reverse).
+2. **Sells and take-profits follow Supertrend 7×1.** Long **calls** flatten on a **bearish Supertrend flip** or when the 1m **low tags Supertrend lower/support**. Long **puts** flatten on a **bullish Supertrend flip** or when the 1m **high tags Supertrend high/resistance**. If that Supertrend sell is profitable, it is a **take-profit**. If it is a loss, it is a Supertrend stop (no reverse).
+3. **No standalone +$100 take-profit.** A winning EMA cross does **not** sell.
+4. **Premarket levels.** After Supertrend, calls can still target the **premarket high** / stop at the **premarket low**; puts target the **premarket low** / stop at the **premarket high**. If the open is already through the target, that target is skipped.
+5. **Losing reverse.** If the trade is in a **loss** and EMA crosses the other way (and Supertrend has not already sold), sell and buy the opposite side (doubled, still 2-strike OTM).
 6. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page

@@ -31,7 +31,7 @@ def test_supertrend_follows_uptrend_from_below():
     close = pd.Series([100 + i * 0.5 for i in range(n)])
     high = close + 0.3
     low = close - 0.3
-    st = supertrend(high, low, close, period=10, multiplier=3.0)
+    st = supertrend(high, low, close, period=7, multiplier=1.0)
     assert float(st["direction"].iloc[-1]) == 1.0
     assert float(st["supertrend"].iloc[-1]) <= float(close.iloc[-1])
     assert float(st["supertrend"].iloc[-1]) == float(st["lower"].iloc[-1])
@@ -43,7 +43,7 @@ def test_supertrend_flips_bearish_after_drop():
     close = pd.Series(up + down)
     high = close + 0.4
     low = close - 0.4
-    st = supertrend(high, low, close, period=10, multiplier=3.0)
+    st = supertrend(high, low, close, period=7, multiplier=1.0)
     assert float(st["direction"].iloc[-1]) == -1.0
     assert float(st["supertrend"].iloc[-1]) >= float(close.iloc[-1])
 
@@ -102,6 +102,27 @@ def test_put_exits_when_price_tags_supertrend_high():
     )
     assert decision.action == "supertrend_exit"
     assert "high/resistance" in decision.reason
+
+
+def test_winning_call_supertrend_flip_is_take_profit():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
+    decision = _eval(
+        position=pos,
+        mark=3.50,
+        st_direction=-1.0,
+        prev_st_direction=1.0,
+        low=100.5,
+        st_lower=99.0,
+    )
+    assert decision.action == "take_profit"
+    assert "Supertrend" in decision.reason
+    assert "take-profit" in decision.reason
+
+
+def test_plus_100_without_supertrend_does_not_sell():
+    pos = OpenPosition(option_type="call", qty=1, entry_price=2.0)
+    decision = _eval(position=pos, mark=3.00)
+    assert decision.action == "hold"
 
 
 def test_supertrend_is_not_an_entry_filter():

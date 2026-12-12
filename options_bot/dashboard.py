@@ -221,6 +221,8 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "sessionTradeDate": state.session_trade_date,
             "entryWindowEndEt": cfg.entry_window_end_et,
             "requireSupertrendAgree": bool(cfg.require_supertrend_agree_on_entry),
+            "supertrendAtrPeriod": cfg.supertrend_atr_period,
+            "supertrendMultiplier": cfg.supertrend_multiplier,
             "premarketHigh": state.premarket_high,
             "premarketLow": state.premarket_low,
             "position": None
