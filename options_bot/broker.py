@@ -15,6 +15,26 @@ from options_bot.contracts import pick_strike, strike_mode_for
 ET = ZoneInfo("America/New_York")
 
 
+def minute_history_start(
+    now: datetime,
+    *,
+    ema_length: int = 200,
+    bar_lookback_minutes: int = 500,
+) -> datetime:
+    """Clock time to request so the 200 EMA is warmed up after a weekend.
+
+    A clock-minute lookback before Monday morning lands on Sunday, so the bot
+    only has today's bars and will not trade until 202 of them have printed.
+    """
+    needed = max(int(bar_lookback_minutes), int(ema_length) + 50, 1)
+    sessions = max(2, (needed + 389) // 390 + 1)
+    # Extra days cover a normal weekend and a Friday holiday.
+    calendar_days = sessions + 4
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    return now - timedelta(days=calendar_days)
+
+
 class PaperOnlyError(RuntimeError):
     pass
 
@@ -135,7 +155,11 @@ class AlpacaPaperBroker:
 
         end = datetime.now(timezone.utc)
         if start is None:
-            start = end - timedelta(minutes=max(self.cfg.bar_lookback_minutes, self.cfg.ema_length + 50) * 2)
+            start = minute_history_start(
+                end,
+                ema_length=self.cfg.ema_length,
+                bar_lookback_minutes=self.cfg.bar_lookback_minutes,
+            )
 
         last_error: Optional[Exception] = None
         bars_map = None

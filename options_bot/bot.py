@@ -407,8 +407,10 @@ class OptionsBot:
             mark = broker.option_mark(pos.symbol)
         decision = self.process_bars(bars, mark=mark, raw_bars=raw)
         self.execute(decision, bar_ts=last_ts)
-        self.state.last_bar_ts = last_ts
-        self.persist()
+        # Short history is not a read of this close. Leave it eligible for the next poll.
+        if decision.reason != "not enough 1-minute bars for 200 EMA / Supertrend":
+            self.state.last_bar_ts = last_ts
+            self.persist()
         return decision
 
     def run_forever(self) -> None:

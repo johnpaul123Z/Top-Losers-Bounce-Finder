@@ -1,7 +1,8 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pandas as pd
 
+from options_bot.broker import minute_history_start
 from options_bot.config import BotConfig
 from options_bot.levels import in_entry_window, is_session_flatten, level_exit_reason, premarket_high_low
 from options_bot.strategy import OpenPosition, evaluate
@@ -211,3 +212,11 @@ def test_session_flatten_blocks_new_entries():
     )
     assert decision.action == "hold"
     assert "overnight" in decision.reason
+
+
+def test_monday_morning_lookback_includes_friday():
+    # 9:30 AM CT Monday. A 1,000-clock-minute lookback would start on Sunday.
+    now = datetime(2026, 12, 14, 15, 30, tzinfo=timezone.utc)
+    start = minute_history_start(now, ema_length=200, bar_lookback_minutes=500)
+    friday_open = datetime(2026, 12, 12, 14, 30, tzinfo=timezone.utc)
+    assert start <= friday_open
