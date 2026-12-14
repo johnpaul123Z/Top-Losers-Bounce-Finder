@@ -158,7 +158,7 @@ function OptionsDashboard({ embedded = false }) {
                     {positions.length === 0 && (
                       <tr>
                         <td colSpan={8}>
-                          No open options. Waiting for a 1-minute close to cross the 200 EMA with Supertrend agreeing. Calls on a cross up, puts on a cross down, from 8:30 AM CT through the close.
+                          No open options. Waiting for a 1m EMA cross above 200 (calls) or below (puts).
                         </td>
                       </tr>
                     )}
