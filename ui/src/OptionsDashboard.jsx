@@ -83,8 +83,8 @@ function EmaChart({ bars, fills }) {
     return <p className="chart-caption">Waiting for 1-minute bars.</p>;
   }
   const width = 720;
-  const height = 320;
-  const pad = { l: 8, r: 56, t: 22, b: 28 };
+  const height = 360;
+  const pad = { l: 8, r: 56, t: 28, b: 32 };
   const prices = bars.flatMap((bar) => [bar.h, bar.l, bar.ema, bar.ema5].filter((value) => value != null));
   const min = Math.min(...prices);
   const max = Math.max(...prices);
@@ -107,8 +107,8 @@ function EmaChart({ bars, fills }) {
   const markerPoint = (marker) => {
     const bar = bars[marker.index];
     const buy = marker.side === "buy";
-    const y = buy ? yAt(bar.l) + 9 + marker.stack * 11 : yAt(bar.h) - 9 - marker.stack * 11;
-    return { x: xAt(marker.index), y: Math.max(10, Math.min(height - pad.b - 2, y)), buy };
+    const y = buy ? yAt(bar.l) + 16 + marker.stack * 22 : yAt(bar.h) - 16 - marker.stack * 22;
+    return { x: xAt(marker.index), y: Math.max(18, Math.min(height - pad.b - 16, y)), buy };
   };
 
   return (
@@ -146,18 +146,17 @@ function EmaChart({ bars, fills }) {
         <path d={emaPath} className="ema-line" />
         {markers.map((marker) => {
           const { x, y, buy } = markerPoint(marker);
-          const tip = y + (buy ? 4 : -4);
           const points = buy
-            ? `${x},${y - 5} ${x - 4.5},${y + 4} ${x + 4.5},${y + 4}`
-            : `${x},${y + 5} ${x - 4.5},${y - 4} ${x + 4.5},${y - 4}`;
+            ? `${x},${y - 8} ${x - 7},${y + 6} ${x + 7},${y + 6}`
+            : `${x},${y + 8} ${x - 7},${y - 6} ${x + 7},${y - 6}`;
           const when = new Date(marker.filledAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
           const label = `${buy ? "Buy" : "Sell"} ${Number(marker.qty)} ${marker.optionType || ""} ${marker.symbol} @ ${money(marker.price)} ${when}`;
           return (
             <g key={marker.id || `${marker.filledAt}-${marker.side}-${marker.symbol}`}>
-              <polygon points={points} fill={buy ? "#22c55e" : "#f43f5e"} stroke="#0f172a" strokeWidth="0.6">
+              <polygon points={points} fill={buy ? "#22c55e" : "#f43f5e"} stroke="#0f172a" strokeWidth="1">
                 <title>{label}</title>
               </polygon>
-              <text x={x + 6} y={tip} className="chart-trade-label">
+              <text x={x} y={buy ? y + 18 : y - 12} textAnchor="middle" className="chart-trade-label">
                 {Number(marker.qty)}
               </text>
             </g>

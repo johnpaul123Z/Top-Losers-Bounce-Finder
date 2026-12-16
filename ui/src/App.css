@@ -228,13 +228,17 @@ ul {
 
 .ema-chart {
   width: 100%;
-  height: 320px;
+  height: 360px;
   display: block;
 }
 
 .chart-trade-label {
-  fill: #e2e8f0;
-  font-size: 9px;
+  fill: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  stroke: #0f172a;
+  stroke-width: 3px;
+  paint-order: stroke;
 }
 
 .ema-line {
