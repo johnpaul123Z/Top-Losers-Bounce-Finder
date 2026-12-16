@@ -368,11 +368,11 @@ function OptionsDashboard({ embedded = false }) {
                 </li>
                 <li>
                   Take profit:{" "}
-                  {data.bot?.useTakeProfit
-                    ? data.bot?.haltAfterTakeProfit
-                      ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
-                      : `${money(data.bot?.takeProfitDollars, 0)}, then done for the day`
-                    : "a winning exit is done for the day"}
+                  {data.bot?.haltAfterTakeProfit
+                    ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
+                    : data.bot?.useTakeProfit
+                      ? `${money(data.bot?.takeProfitDollars, 0)} sells now. Any winning exit is done for the day. Each morning starts at ${data.bot?.startingContracts ?? 2}`
+                      : `Any winning exit is done for the day. Each morning starts at ${data.bot?.startingContracts ?? 2}`}
                 </li>
                 <li>
                   Status:{" "}
