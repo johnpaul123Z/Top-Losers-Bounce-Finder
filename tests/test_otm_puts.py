@@ -26,7 +26,7 @@ def test_pick_strike_modes():
 
 
 def test_losing_call_flips_to_two_otm_puts():
-    cfg = BotConfig()
+    cfg = BotConfig(starting_contracts=1)
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00, symbol="QQQcall")
     decision = evaluate(
         prev_close=101.0,

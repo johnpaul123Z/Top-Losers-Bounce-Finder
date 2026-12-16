@@ -104,6 +104,7 @@ def test_5_ema_cross_with_200_cross_buys_the_other_side():
         ema=100.0,
         prev_ema_fast=100.5,
         ema_fast=99.4,
+        cfg=BotConfig(starting_contracts=1),
     )
     assert decision.action == "flip_to_puts"
     assert decision.qty == 2

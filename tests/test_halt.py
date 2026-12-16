@@ -38,7 +38,7 @@ def test_execute_take_profit_halts_and_persists(tmp_path: Path):
     assert saved.profits_secured is True
 
 
-def test_size_resets_to_one_on_a_new_session(tmp_path: Path):
+def test_size_resets_to_starting_on_a_new_session(tmp_path: Path):
     cfg = BotConfig(state_path=str(tmp_path / "state.json"), log_path=str(tmp_path / "bot.log"))
     bot = OptionsBot(cfg, skip_broker=True, dry_run=True)
     bot.state.size = 8
@@ -46,7 +46,7 @@ def test_size_resets_to_one_on_a_new_session(tmp_path: Path):
     bot.reset_size_if_new_session("2026-12-11")
     assert bot.state.size == 8
     bot.reset_size_if_new_session("2026-12-12")
-    assert bot.state.size == 1
+    assert bot.state.size == 2
     bot.state.size = 4
     bot.reset_size_if_new_session("2026-12-12")
     assert bot.state.size == 4

@@ -18,7 +18,7 @@ def _eval(**kwargs):
         st_lower=95.0,
         st_upper=110.0,
         size=1,
-        cfg=BotConfig(first_cross_only=True),
+        cfg=BotConfig(first_cross_only=True, starting_contracts=1),
     )
     base.update(kwargs)
     return evaluate(**base)

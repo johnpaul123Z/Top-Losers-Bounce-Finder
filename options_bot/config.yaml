@@ -6,13 +6,13 @@ ema_exit_length: 5
 supertrend_atr_period: 10
 supertrend_multiplier: 1.0
 take_profit_dollars: 100.0
-# Sell at +$100 and put size back to 1.
+# Sell at +$100 and put size back to 2.
 use_take_profit: true
 halt_after_take_profit: false
 # Any winning exit, including a small one, ends new trades for that session.
 stop_after_profit: true
-starting_contracts: 1
-# Cap martingale so size cannot unbounded-double: 1 → 2 → 4 → 8 → 16 → 20
+starting_contracts: 2
+# Cap martingale so size cannot unbounded-double: 2 → 4 → 8 → 16 → 20
 max_contracts: 20
 # New EMA-cross entries allowed all regular session. Losing reverse still doubles.
 first_cross_only: false
