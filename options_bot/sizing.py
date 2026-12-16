@@ -1,26 +1,34 @@
 from __future__ import annotations
 
+from functools import lru_cache
 
-def _build_ladder() -> tuple[int, ...]:
-    """Losing-streak sizes: 1, 2, 4, 8, 16, then 20 for every further loss."""
+DEFAULT_MAX_CONTRACTS = 30
+
+
+@lru_cache(maxsize=None)
+def build_ladder(cap: int) -> tuple[int, ...]:
+    """Losing-streak sizes: 1, 2, 4, 8, 16, then the cap for every further loss."""
+    cap = max(1, int(cap))
     steps: list[int] = []
     size = 1
-    while size < 20:
+    while size < cap:
         steps.append(size)
         size *= 2
-    steps.append(20)
+    steps.append(cap)
     return tuple(steps)
 
 
-SIZE_LADDER = _build_ladder()
+SIZE_LADDER = build_ladder(DEFAULT_MAX_CONTRACTS)
 
 
-def ladder_size(losses_today: int) -> int:
-    """Contracts for the next trade after this many losing exits today. Stays at 20."""
+def ladder_size(losses_today: int, max_contracts: int = DEFAULT_MAX_CONTRACTS) -> int:
+    """Contracts for the next trade after this many losing exits today. Stays at the cap."""
+    cap = int(max_contracts) if int(max_contracts) > 0 else DEFAULT_MAX_CONTRACTS
+    ladder = build_ladder(cap)
     index = max(0, int(losses_today))
-    if index >= len(SIZE_LADDER):
-        return SIZE_LADDER[-1]
-    return SIZE_LADDER[index]
+    if index >= len(ladder):
+        return ladder[-1]
+    return ladder[index]
 
 
 def next_size(
@@ -29,7 +37,7 @@ def next_size(
     last_was_loss: bool,
     hit_take_profit: bool,
     starting_contracts: int = 1,
-    max_contracts: int = 20,
+    max_contracts: int = DEFAULT_MAX_CONTRACTS,
     losses_today: int = 0,
 ) -> int:
     """Size for the next order after a closed trade.
@@ -39,11 +47,11 @@ def next_size(
     """
     del current_size, starting_contracts
     if hit_take_profit:
-        size = ladder_size(0)
+        size = ladder_size(0, max_contracts)
     elif last_was_loss:
-        size = ladder_size(losses_today + 1)
+        size = ladder_size(losses_today + 1, max_contracts)
     else:
-        size = ladder_size(losses_today)
+        size = ladder_size(losses_today, max_contracts)
     cap = int(max_contracts)
     if cap > 0:
         size = min(size, cap)
@@ -56,7 +64,7 @@ def size_after_pnl(
     *,
     take_profit_dollars: float = 100.0,
     starting_contracts: int = 1,
-    max_contracts: int = 20,
+    max_contracts: int = DEFAULT_MAX_CONTRACTS,
     losses_today: int = 0,
 ) -> int:
     hit_tp = pnl >= take_profit_dollars

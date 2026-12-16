@@ -25,8 +25,8 @@ class BotConfig:
     # A losing exit at max_contracts ends the day. The session is booked as a loss.
     stop_after_max_loss: bool = True
     starting_contracts: int = 1
-    # Losing streak doubles: 1, 2, 4, 8, 16, then stay at 20.
-    max_contracts: int = 20
+    # Losing streak doubles: 1, 2, 4, 8, 16, then stay at 30.
+    max_contracts: int = 30
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False
     # 09:30–16:00 ET is 8:30 CT open through the RTH close (3:00 CT).
