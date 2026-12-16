@@ -148,10 +148,7 @@ class AlpacaPaperBroker:
         }
 
     def fetch_minute_bars(self, start: Optional[datetime] = None) -> Any:
-        import pandas as pd
         from alpaca.data.enums import DataFeed
-        from alpaca.data.requests import StockBarsRequest
-        from alpaca.data.timeframe import TimeFrame
 
         end = datetime.now(timezone.utc)
         if start is None:
@@ -161,29 +158,37 @@ class AlpacaPaperBroker:
                 bar_lookback_minutes=self.cfg.bar_lookback_minutes,
             )
 
-        last_error: Optional[Exception] = None
-        bars_map = None
-        for feed in (DataFeed.IEX, DataFeed.SIP):
-            try:
-                req = StockBarsRequest(
-                    symbol_or_symbols=self.cfg.underlying,
-                    timeframe=TimeFrame.Minute,
-                    start=start,
-                    end=end,
-                    feed=feed,
-                )
-                bars_map = self.stock_data.get_stock_bars(req)
-                break
-            except Exception as exc:  # noqa: BLE001 — try the other feed
-                last_error = exc
-                continue
-        if bars_map is None:
-            raise OptionsApiGap(f"Could not fetch 1-minute bars for {self.cfg.underlying}: {last_error}")
-
-        df = _bars_to_frame(bars_map, self.cfg.underlying)
+        # SIP and BOATS include premarket, after-hours, and overnight, but a
+        # request that ends at "now" is rejected on this plan. Pull those
+        # through 16 minutes ago, then append the live IEX tail.
+        delayed_end = end - timedelta(minutes=16)
+        sip = self._fetch_feed(DataFeed.SIP, start, delayed_end)
+        boats = self._fetch_feed(DataFeed.BOATS, start, delayed_end)
+        iex = self._fetch_feed(DataFeed.IEX, start, end)
+        df = merge_session_bars(sip, boats, iex)
         if df.empty:
-            return df
+            raise OptionsApiGap(f"Could not fetch 1-minute bars for {self.cfg.underlying}")
         return _drop_incomplete_bar(df)
+
+    def _fetch_feed(self, feed, start: datetime, end: datetime):
+        import pandas as pd
+        from alpaca.data.requests import StockBarsRequest
+        from alpaca.data.timeframe import TimeFrame
+
+        try:
+            req = StockBarsRequest(
+                symbol_or_symbols=self.cfg.underlying,
+                timeframe=TimeFrame.Minute,
+                start=start,
+                end=end,
+                feed=feed,
+            )
+            bars_map = self.stock_data.get_stock_bars(req)
+        except Exception:
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+        if bars_map is None:
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+        return _bars_to_frame(bars_map, self.cfg.underlying)
 
     def fetch_rth_minute_bars(self, start: Optional[datetime] = None) -> Any:
         df = self.fetch_minute_bars(start=start)
@@ -466,6 +471,29 @@ def _bars_to_frame(bars_map: Any, symbol: str):
     if rename:
         df = df.rename(columns=rename)
     return df[["open", "high", "low", "close", "volume"]]
+
+
+def merge_session_bars(sip, boats, iex):
+    """Overnight and extended bars first, then the live IEX minutes.
+
+    SIP is the consolidated tape (premarket, regular hours, after-hours, and
+    most of the overnight session) delayed past 15 minutes. BOATS fills the
+    8 PM ET hour SIP often skips. IEX is only the minutes newer than that
+    history, so a live bar does not wipe out the extended-hours prices.
+    """
+    import pandas as pd
+
+    frames = [frame for frame in (sip, boats) if frame is not None and not frame.empty]
+    if not frames:
+        live = iex if iex is not None else pd.DataFrame()
+        return live.sort_index() if not live.empty else live
+    merged = pd.concat(frames)
+    merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+    if iex is not None and not iex.empty:
+        tail = iex.loc[iex.index > merged.index.max()]
+        if not tail.empty:
+            merged = pd.concat([merged, tail]).sort_index()
+    return merged
 
 
 def _regular_hours_only(df, cfg: BotConfig):

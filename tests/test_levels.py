@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from options_bot.broker import minute_history_start
+from options_bot.broker import merge_session_bars, minute_history_start
 from options_bot.config import BotConfig
 from options_bot.levels import in_entry_window, is_session_flatten, level_exit_reason, premarket_high_low
 from options_bot.strategy import OpenPosition, evaluate
@@ -220,3 +220,35 @@ def test_monday_morning_lookback_includes_friday():
     start = minute_history_start(now, ema_length=200, bar_lookback_minutes=500)
     friday_open = datetime(2026, 12, 12, 14, 30, tzinfo=timezone.utc)
     assert start <= friday_open
+
+
+def test_extended_bars_stay_in_the_series_and_live_minutes_append():
+    idx = pd.to_datetime(
+        ["2026-12-16 08:00", "2026-12-16 14:30"],
+        utc=True,
+    )
+    sip = pd.DataFrame(
+        {"open": [630.0, 634.0], "high": [631.0, 635.0], "low": [629.0, 633.0], "close": [630.5, 634.2], "volume": [1, 1]},
+        index=idx,
+    )
+    boats = pd.DataFrame(
+        {"open": [628.0], "high": [629.0], "low": [627.0], "close": [628.4], "volume": [1]},
+        index=pd.to_datetime(["2026-12-16 01:00"], utc=True),
+    )
+    iex = pd.DataFrame(
+        {
+            "open": [634.0, 635.0],
+            "high": [635.0, 636.0],
+            "low": [633.0, 634.0],
+            "close": [634.9, 635.5],
+            "volume": [1, 1],
+        },
+        index=pd.to_datetime(["2026-12-16 14:30", "2026-12-16 14:50"], utc=True),
+    )
+    merged = merge_session_bars(sip, boats, iex)
+    assert list(merged.index) == sorted(list(merged.index))
+    assert pd.Timestamp("2026-12-16 01:00", tz="UTC") in merged.index
+    assert pd.Timestamp("2026-12-16 08:00", tz="UTC") in merged.index
+    # The overlapping 14:30 bar keeps the SIP price. IEX only adds newer minutes.
+    assert merged.loc[pd.Timestamp("2026-12-16 14:30", tz="UTC"), "close"] == 634.2
+    assert merged.loc[pd.Timestamp("2026-12-16 14:50", tz="UTC"), "close"] == 635.5

@@ -17,7 +17,6 @@ from options_bot.broker import (
     PaperOnlyError,
     in_regular_hours,
     ET,
-    _regular_hours_only,
 )
 from options_bot.config import BotConfig, load_config
 from options_bot.indicators import add_indicators
@@ -391,9 +390,12 @@ class OptionsBot:
             log_event(logger, "signal", **_decision_fields(decision), size=self.state.size)
             return decision
         raw = broker.fetch_minute_bars()
-        bars = _regular_hours_only(raw, self.cfg)
+        # Premarket, after-hours, and overnight stay in the series so the 200 EMA
+        # and Supertrend match a chart that includes them. Entries still wait
+        # for regular hours; step_once does not run outside that session.
+        bars = raw
         if bars is None or bars.empty:
-            decision = Decision(action="hold", reason="no 1-minute RTH bars")
+            decision = Decision(action="hold", reason="no 1-minute bars")
             log_event(logger, "signal", **_decision_fields(decision))
             return decision
         last_ts = str(bars.index[-1])
