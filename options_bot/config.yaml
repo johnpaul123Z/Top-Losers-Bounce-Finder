@@ -12,7 +12,7 @@ halt_after_take_profit: false
 # Keep trading through a green exit while the day's realized P/L is still negative.
 stop_after_profit: true
 starting_contracts: 1
-# Losing streak: 1, 2, 2, 3, 3, 3, 4 four times, through 20 twenty times.
+# Losing streak doubles: 1, 2, 4, 8, 16, then stay at 20.
 max_contracts: 20
 # New EMA-cross entries allowed all regular session. A losing reverse uses the next rung.
 first_cross_only: false

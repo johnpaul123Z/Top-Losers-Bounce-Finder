@@ -2,10 +2,13 @@ from __future__ import annotations
 
 
 def _build_ladder() -> tuple[int, ...]:
-    """Losing-streak sizes: 1 once, 2 twice, 3 three times, through 20 twenty times."""
+    """Losing-streak sizes: 1, 2, 4, 8, 16, then 20 for every further loss."""
     steps: list[int] = []
-    for size in range(1, 21):
-        steps.extend([size] * size)
+    size = 1
+    while size < 20:
+        steps.append(size)
+        size *= 2
+    steps.append(20)
     return tuple(steps)
 
 

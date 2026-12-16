@@ -6,7 +6,7 @@ Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service
 
 ## Risk warning
 
-Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close) until the day's realized P/L is positive. A losing streak buys **1, then 2 twice, 3 three times, and so on through 20**. Size **resets to 1 each trading day**. Open options are **sold at 2:59 PM CT**. Nothing is held overnight. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
+Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close) until the day's realized P/L is positive. A losing streak doubles the next buy: **1, 2, 4, 8, 16, then 20**. Size **resets to 1 each trading day**. Open options are **sold at 2:59 PM CT**. Nothing is held overnight. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
 
 ## Run on your laptop
 

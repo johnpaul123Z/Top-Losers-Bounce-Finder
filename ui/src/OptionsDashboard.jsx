@@ -368,8 +368,8 @@ function OptionsDashboard({ embedded = false }) {
                 </li>
                 <li>
                   Done for the day when the day's P/L is positive. Each morning starts at{" "}
-                  {data.bot?.startingContracts ?? 1}. Losses buy 1, then 2, 2, then 3, 3, 3, with
-                  each size used that many times up to 20.
+                  {data.bot?.startingContracts ?? 1}. A loss doubles the next buy: 1, 2, 4, 8,
+                  16, then 20.
                 </li>
                 <li>
                   Status:{" "}

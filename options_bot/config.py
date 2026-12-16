@@ -23,7 +23,7 @@ class BotConfig:
     # Any winning close stops new entries until the next regular session.
     stop_after_profit: bool = True
     starting_contracts: int = 1
-    # Losing streak: 1, then 2 twice, 3 three times, through 20 twenty times.
+    # Losing streak doubles: 1, 2, 4, 8, 16, then stay at 20.
     max_contracts: int = 20
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False
