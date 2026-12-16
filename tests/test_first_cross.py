@@ -24,21 +24,35 @@ def _eval(**kwargs):
     return evaluate(**base)
 
 
-def test_losing_call_reverses_to_puts_on_ema_down():
+def test_losing_call_reverses_to_puts_when_5_and_200_cross_down():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00, symbol="QQQcall")
-    decision = _eval(position=pos, mark=1.40)
+    decision = _eval(
+        position=pos,
+        mark=1.40,
+        prev_ema_fast=100.4,
+        ema_fast=99.2,
+    )
     assert decision.action == "flip_to_puts"
     assert decision.option_type == "put"
     assert decision.qty == 2
 
 
-def test_winning_call_does_not_sell_on_ema_down():
+def test_winning_call_sells_on_5_ema_cross_without_a_200_cross():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
-    decision = _eval(position=pos, mark=2.50)
-    assert decision.action == "hold"
+    decision = _eval(
+        position=pos,
+        mark=2.50,
+        prev_close=101.0,
+        close=100.2,
+        prev_ema=99.0,
+        ema=99.1,
+        prev_ema_fast=100.6,
+        ema_fast=100.4,
+    )
+    assert decision.action == "signal_exit"
 
 
-def test_losing_put_reverses_to_calls_on_ema_up():
+def test_losing_put_reverses_to_calls_when_5_and_200_cross_up():
     pos = OpenPosition(option_type="put", qty=1, entry_price=2.00)
     decision = _eval(
         position=pos,
@@ -47,6 +61,8 @@ def test_losing_put_reverses_to_calls_on_ema_up():
         close=101.0,
         prev_ema=100.0,
         ema=100.0,
+        prev_ema_fast=99.6,
+        ema_fast=100.4,
     )
     assert decision.action == "flip_to_calls"
     assert decision.option_type == "call"

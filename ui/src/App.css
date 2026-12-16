@@ -240,6 +240,14 @@ ul {
   stroke-linecap: round;
 }
 
+.ema-fast-line {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 .chart-label {
   fill: #94a3b8;
   font-size: 11px;

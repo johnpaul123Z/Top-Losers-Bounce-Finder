@@ -43,6 +43,8 @@ def test_losing_call_flips_to_two_otm_puts():
         mark=1.40,
         size=1,
         cfg=cfg,
+        prev_ema_fast=100.4,
+        ema_fast=99.2,
     )
     assert decision.action == "flip_to_puts"
     assert decision.option_type == "put"
@@ -50,7 +52,7 @@ def test_losing_call_flips_to_two_otm_puts():
     assert "OTM" in decision.reason
 
 
-def test_winning_call_does_not_flip_on_ema_down():
+def test_200_cross_alone_does_not_sell_an_open_call():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = evaluate(
         prev_close=101.0,

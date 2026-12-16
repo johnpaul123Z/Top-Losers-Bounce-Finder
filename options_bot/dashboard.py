@@ -203,6 +203,7 @@ def ema_chart_bars(broker, cfg: BotConfig, *, cache_seconds: float = 20.0) -> li
     if frame is None or frame.empty:
         return []
     series = ema(frame["close"], cfg.ema_length)
+    fast = ema(frame["close"], cfg.ema_exit_length)
     et = ZoneInfo("America/New_York")
     today = datetime.now(et).date()
     start = dtime(8, 0)  # 7:00 AM CT
@@ -212,6 +213,7 @@ def ema_chart_bars(broker, cfg: BotConfig, *, cache_seconds: float = 20.0) -> li
         if stamp.date() != today or stamp.time() < start:
             continue
         value = series.loc[ts]
+        fast_value = fast.loc[ts]
         rows.append(
             {
                 "t": ts.isoformat(),
@@ -220,6 +222,7 @@ def ema_chart_bars(broker, cfg: BotConfig, *, cache_seconds: float = 20.0) -> li
                 "l": round(float(bar["low"]), 4),
                 "c": round(float(bar["close"]), 4),
                 "ema": None if value != value else round(float(value), 4),
+                "ema5": None if fast_value != fast_value else round(float(fast_value), 4),
             }
         )
     _chart_cache["at"] = now
@@ -353,6 +356,8 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "sessionTradeDate": state.session_trade_date,
             "entryWindowEndEt": cfg.entry_window_end_et,
             "requireSupertrendAgree": bool(cfg.require_supertrend_agree_on_entry),
+            "emaLength": cfg.ema_length,
+            "emaExitLength": cfg.ema_exit_length,
             "premarketHigh": state.premarket_high,
             "premarketLow": state.premarket_low,
             "position": None

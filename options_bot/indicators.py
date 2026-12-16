@@ -102,11 +102,13 @@ def add_indicators(
     bars: pd.DataFrame,
     *,
     ema_length: int = 200,
+    ema_exit_length: int = 5,
     atr_period: int = 10,
     multiplier: float = 3.0,
 ) -> pd.DataFrame:
     out = bars.copy()
     close = out["close"]
     out["ema"] = ema(close, ema_length)
+    out["ema_fast"] = ema(close, ema_exit_length)
     st = supertrend(out["high"], out["low"], close, period=atr_period, multiplier=multiplier)
     return out.join(st)

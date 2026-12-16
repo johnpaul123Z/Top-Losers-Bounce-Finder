@@ -1,6 +1,8 @@
 # QQQ 1-minute EMA / Supertrend options bot (Alpaca paper only)
 underlying: QQQ
 ema_length: 200
+# Sell when the 1-minute close crosses this EMA against the open option.
+ema_exit_length: 5
 supertrend_atr_period: 10
 supertrend_multiplier: 1.0
 take_profit_dollars: 100.0
@@ -17,8 +19,8 @@ entry_window_end_et: "16:00"
 premarket_start_et: "04:00"
 # Premarket high/low are not used as sell levels.
 use_premarket_levels: false
-# New buys need Supertrend on the same side. Supertrend still does not open a trade by itself.
-require_supertrend_agree_on_entry: true
+# A 200 EMA close-cross is the buy. Supertrend does not have to agree.
+require_supertrend_agree_on_entry: false
 option_multiplier: 100
 poll_seconds: 5
 # Every buy (first entry and reverses, calls and puts): 2 strikes out of the money.

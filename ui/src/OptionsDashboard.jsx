@@ -43,7 +43,7 @@ function EmaChart({ bars }) {
   const width = 720;
   const height = 280;
   const pad = { l: 8, r: 56, t: 14, b: 28 };
-  const prices = bars.flatMap((bar) => [bar.h, bar.l, bar.ema].filter((value) => value != null));
+  const prices = bars.flatMap((bar) => [bar.h, bar.l, bar.ema, bar.ema5].filter((value) => value != null));
   const min = Math.min(...prices);
   const max = Math.max(...prices);
   const span = Math.max(max - min, 0.05);
@@ -52,16 +52,19 @@ function EmaChart({ bars }) {
   const xAt = (i) => pad.l + ((i + 0.5) / bars.length) * innerW;
   const yAt = (price) => pad.t + (1 - (price - min) / span) * innerH;
   const body = Math.max(2, (innerW / bars.length) * 0.62);
-  const emaPath = bars
-    .map((bar, i) => (bar.ema == null ? null : `${i === 0 || bars[i - 1].ema == null ? "M" : "L"} ${xAt(i).toFixed(2)} ${yAt(bar.ema).toFixed(2)}`))
-    .filter(Boolean)
-    .join(" ");
+  const linePath = (key) =>
+    bars
+      .map((bar, i) => (bar[key] == null ? null : `${i === 0 || bars[i - 1][key] == null ? "M" : "L"} ${xAt(i).toFixed(2)} ${yAt(bar[key]).toFixed(2)}`))
+      .filter(Boolean)
+      .join(" ");
+  const emaPath = linePath("ema");
+  const ema5Path = linePath("ema5");
   const ticks = [0, Math.floor(bars.length / 2), bars.length - 1];
   const last = bars[bars.length - 1];
 
   return (
     <div className="chart-wrap">
-      <svg viewBox={`0 0 ${width} ${height}`} className="ema-chart" role="img" aria-label="QQQ 1-minute bars and 200 EMA">
+      <svg viewBox={`0 0 ${width} ${height}`} className="ema-chart" role="img" aria-label="QQQ 1-minute bars, 200 EMA, and 5 EMA">
         {[min, (min + max) / 2, max].map((price) => (
           <g key={price}>
             <line x1={pad.l} x2={width - pad.r} y1={yAt(price)} y2={yAt(price)} className="chart-zero" />
@@ -90,6 +93,7 @@ function EmaChart({ bars }) {
             </g>
           );
         })}
+        <path d={ema5Path} className="ema-fast-line" />
         <path d={emaPath} className="ema-line" />
         {ticks.map((i) => (
           <text key={bars[i].t} x={xAt(i)} y={height - 8} textAnchor="middle" className="chart-label">
@@ -98,7 +102,7 @@ function EmaChart({ bars }) {
         ))}
       </svg>
       <p className="chart-caption">
-        200 EMA {last.ema != null ? money(last.ema) : "—"} · last close {money(last.c)} · premarket and overnight are in the average
+        200 EMA {last.ema != null ? money(last.ema) : "—"} · 5 EMA {last.ema5 != null ? money(last.ema5) : "—"} · last close {money(last.c)}
       </p>
     </div>
   );
@@ -170,7 +174,7 @@ function OptionsDashboard({ embedded = false }) {
         <p className="eyebrow">Paper trading · QQQ 1m EMA</p>
         <h1>QQQ Options Desk</h1>
         <p className="sub">
-          Live Alpaca paper positions and P/L for the 200 EMA / Supertrend options bot.
+          Live Alpaca paper positions and P/L. Buy a 200 EMA cross, sell a 5 EMA cross.
           Polls every 5 seconds. Live trading is disabled.
         </p>
         <div className="pill-row">
@@ -201,7 +205,7 @@ function OptionsDashboard({ embedded = false }) {
         <>
           <section className="card">
             <div className="table-head">
-              <h3>QQQ 1-minute and 200 EMA</h3>
+              <h3>QQQ 1-minute, 200 EMA, and 5 EMA</h3>
               <p>From 7:00 AM CT</p>
             </div>
             <EmaChart bars={data.bars ?? []} />
@@ -281,9 +285,7 @@ function OptionsDashboard({ embedded = false }) {
                 <li>
                   Rule:{" "}
                   <strong>
-                    {data.bot?.firstCrossOnly === false
-                      ? "EMA crosses 8:30 CT–close; reverse if losing"
-                      : "First EMA at 8:30 CT; reverse if losing on the opposite cross"}
+                    Buy a 1m close through the 200 EMA. Sell a 1m close through the 5 EMA.
                   </strong>
                 </li>
                 <li>
@@ -301,7 +303,7 @@ function OptionsDashboard({ embedded = false }) {
                     ? data.bot?.haltAfterTakeProfit
                       ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
                       : `${money(data.bot?.takeProfitDollars, 0)} then size back to 1`
-                    : "off — Supertrend exit, reverse if losing"}
+                    : "off"}
                 </li>
                 <li>
                   Status:{" "}

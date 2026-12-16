@@ -100,6 +100,7 @@ class OptionsBot:
         frame = add_indicators(
             bars,
             ema_length=self.cfg.ema_length,
+            ema_exit_length=self.cfg.ema_exit_length,
             atr_period=self.cfg.supertrend_atr_period,
             multiplier=self.cfg.supertrend_multiplier,
         )
@@ -155,6 +156,8 @@ class OptionsBot:
             close=float(last["close"]),
             prev_ema=float(prev["ema"]),
             ema=float(last["ema"]),
+            prev_ema_fast=_opt_float(prev.get("ema_fast")),
+            ema_fast=_opt_float(last.get("ema_fast")),
             low=float(last["low"]),
             high=float(last["high"]),
             st_direction=_opt_float(last.get("direction")),
