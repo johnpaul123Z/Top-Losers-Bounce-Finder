@@ -22,8 +22,8 @@ class BotConfig:
     halt_after_take_profit: bool = False
     # Any winning close stops new entries until the next regular session.
     stop_after_profit: bool = True
-    starting_contracts: int = 2
-    # 0 means a losing exit keeps doubling with no cap.
+    starting_contracts: int = 1
+    # 0 means a losing exit adds 1 contract with no cap: 1 → 2 → 3 → 4 → ...
     max_contracts: int = 0
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False

@@ -46,7 +46,7 @@ def test_size_resets_to_starting_on_a_new_session(tmp_path: Path):
     bot.reset_size_if_new_session("2026-12-11")
     assert bot.state.size == 8
     bot.reset_size_if_new_session("2026-12-12")
-    assert bot.state.size == 2
+    assert bot.state.size == 1
     bot.state.size = 4
     bot.reset_size_if_new_session("2026-12-12")
     assert bot.state.size == 4
@@ -119,7 +119,7 @@ def test_pnl_reset_clears_the_day_stop_and_size(tmp_path: Path):
     bot.state.profit_stop_date = "2026-12-16"
     bot.state.day_stop_checked = "2026-12-16"
     bot.apply_pnl_reset()
-    assert bot.state.size == 2
+    assert bot.state.size == 1
     assert bot.state.profit_stop_date is None
     assert bot.state.day_stop_checked is None
     bot.state.size = 8
