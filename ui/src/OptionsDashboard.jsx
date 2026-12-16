@@ -371,13 +371,17 @@ function OptionsDashboard({ embedded = false }) {
                   {data.bot?.useTakeProfit
                     ? data.bot?.haltAfterTakeProfit
                       ? `${money(data.bot?.takeProfitDollars, 0)} then halt`
-                      : `${money(data.bot?.takeProfitDollars, 0)} then size back to 1`
-                    : "off"}
+                      : `${money(data.bot?.takeProfitDollars, 0)}, then done for the day`
+                    : "a winning exit is done for the day"}
                 </li>
                 <li>
                   Status:{" "}
-                  <strong className={halted ? "down" : "up"}>
-                    {halted ? "Profits secured — not trading" : "Armed"}
+                  <strong className={halted || data.bot?.doneForDay ? "down" : "up"}>
+                    {halted
+                      ? "Profits secured — not trading"
+                      : data.bot?.doneForDay
+                        ? "Done for the day"
+                        : "Armed"}
                   </strong>
                 </li>
                 <li>

@@ -79,6 +79,8 @@ class OptionsBot:
         old = self.state.size
         self.state.size = self.cfg.starting_contracts
         self.state.size_session_date = session_date
+        self.state.profit_stop_date = None
+        self.state.day_stop_checked = None
         if old != self.state.size:
             log_event(
                 logger,
@@ -114,6 +116,7 @@ class OptionsBot:
 
         session_date = _session_date(frame.index[-1])
         self.reset_size_if_new_session(session_date)
+        self._catch_up_day_stop(session_date)
         already_used_session = bool(
             self.cfg.first_cross_only
             and (
@@ -171,6 +174,7 @@ class OptionsBot:
             allow_exits=not just_entered,
             profits_secured=bool(self.state.profits_secured and self.cfg.halt_after_take_profit),
             allow_new_entry=not already_used_session,
+            done_for_day=self._stopped_today(session_date),
             in_entry_window=window,
             session_flatten=flatten,
             premarket_high=pmh,
@@ -202,6 +206,7 @@ class OptionsBot:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=True)
             self._secure_profits(pnl, reason=decision.reason)
+            self._remember_profit(pnl, bar_ts)
             if bar_ts:
                 self.state.last_bar_ts = bar_ts
             self.persist()
@@ -215,6 +220,7 @@ class OptionsBot:
                 and pnl >= self.cfg.take_profit_dollars
             ):
                 self._secure_profits(pnl, reason=decision.reason)
+            self._remember_profit(pnl, bar_ts)
             if bar_ts:
                 self.state.last_bar_ts = bar_ts
             self.persist()
@@ -222,11 +228,19 @@ class OptionsBot:
         if decision.action == "flip_to_puts":
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
+            self._remember_profit(pnl, bar_ts)
+            if self._stopped_today(bar_ts):
+                self._skip_day("put", bar_ts)
+                return
             self._open("put", decision.qty, reason=decision.reason, bar_ts=bar_ts)
             return
         if decision.action == "flip_to_calls":
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
+            self._remember_profit(pnl, bar_ts)
+            if self._stopped_today(bar_ts):
+                self._skip_day("call", bar_ts)
+                return
             self._open("call", decision.qty, reason=decision.reason, bar_ts=bar_ts)
             return
 
@@ -286,8 +300,83 @@ class OptionsBot:
         log_event(logger, "resume", reason="halt cleared; entries allowed again")
         self.persist()
 
+    def _stopped_today(self, when: Optional[str] = None) -> bool:
+        if not self.cfg.stop_after_profit:
+            return False
+        if when and len(str(when)) > 10:
+            session = _session_date(when)
+        else:
+            session = when or datetime.now(ET).date().isoformat()
+        return bool(session and self.state.profit_stop_date == session)
+
+    def _remember_profit(self, pnl: Optional[float], bar_ts: Optional[str]) -> None:
+        if not self.cfg.stop_after_profit or pnl is None or pnl <= 0:
+            return
+        session = _session_date(bar_ts) if bar_ts else datetime.now(ET).date().isoformat()
+        if not session:
+            return
+        self.state.profit_stop_date = session
+        log_event(
+            logger,
+            "day_stop",
+            pnl=pnl,
+            session_date=session,
+            reason="winning exit; done for the day",
+        )
+
+    def _skip_day(self, option_type: str, bar_ts: Optional[str]) -> None:
+        log_event(logger, "skip_entry", reason="winning exit; done for the day", option_type=option_type)
+        if bar_ts:
+            self.state.last_bar_ts = bar_ts
+        self.persist()
+
+    def _catch_up_day_stop(self, session_date: Optional[str]) -> None:
+        """Stop today if a winning close is already on the books."""
+        if not self.cfg.stop_after_profit or not session_date:
+            return
+        if self.state.profit_stop_date == session_date or self.state.day_stop_checked == session_date:
+            return
+        if self.broker is None or self.dry_run:
+            return
+        try:
+            won = self._session_has_winning_close(session_date)
+        except Exception as exc:  # noqa: BLE001 — try again next bar
+            log_event(logger, "day_stop_check_failed", error=str(exc))
+            return
+        self.state.day_stop_checked = session_date
+        if won:
+            self.state.profit_stop_date = session_date
+            log_event(
+                logger,
+                "day_stop",
+                session_date=session_date,
+                reason="earlier winning exit; done for the day",
+            )
+        self.persist()
+
+    def _session_has_winning_close(self, session_date: str) -> bool:
+        from alpaca.trading.requests import GetOrdersRequest
+
+        from options_bot.contracts import is_option_symbol
+        from options_bot.dashboard import _norm, options_realized_pnl, orders_after_reset
+
+        orders = list(self.broker.trading.get_orders(filter=GetOrdersRequest(status="all", limit=200)) or [])
+        filled = [
+            order
+            for order in orders
+            if is_option_symbol(str(getattr(order, "symbol", "") or ""))
+            and _norm(getattr(order, "status", "")) in {"filled", "partially_filled"}
+            and float(getattr(order, "filled_qty", 0) or 0) > 0
+        ]
+        filled = orders_after_reset(filled, self.cfg.pnl_reset_at)
+        realized = options_realized_pnl(filled, multiplier=self.cfg.option_multiplier)
+        return any(row["date"] == session_date and row["wins"] > 0 for row in realized["dailyPnl"])
+
     def _open(self, option_type: str, qty: int, *, reason: str, bar_ts: Optional[str]) -> None:
         qty = self.cfg.clamp_qty(qty)
+        if self._stopped_today(bar_ts):
+            self._skip_day(option_type, bar_ts)
+            return
         if self.state.profits_secured and self.cfg.halt_after_take_profit:
             log_event(logger, "skip_entry", reason="profits secured; stopped trading", option_type=option_type)
             return

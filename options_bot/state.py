@@ -26,6 +26,8 @@ class BotState:
     premarket_high: Optional[float] = None
     premarket_low: Optional[float] = None
     applied_pnl_reset_at: Optional[str] = None
+    profit_stop_date: Optional[str] = None
+    day_stop_checked: Optional[str] = None
     updated_at: Optional[str] = None
 
     def open_position(self) -> Optional[OpenPosition]:
@@ -71,6 +73,8 @@ def load_state(path: str | Path, starting_size: int = 1) -> BotState:
         premarket_high=raw.get("premarket_high"),
         premarket_low=raw.get("premarket_low"),
         applied_pnl_reset_at=raw.get("applied_pnl_reset_at"),
+        profit_stop_date=raw.get("profit_stop_date"),
+        day_stop_checked=raw.get("day_stop_checked"),
         updated_at=raw.get("updated_at"),
     )
 

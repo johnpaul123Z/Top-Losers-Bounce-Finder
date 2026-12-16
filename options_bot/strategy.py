@@ -76,6 +76,7 @@ def evaluate(
     session_flatten: bool = False,
     premarket_high: Optional[float] = None,
     premarket_low: Optional[float] = None,
+    done_for_day: bool = False,
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
@@ -185,6 +186,13 @@ def evaluate(
         return Decision(
             action="hold",
             reason="profits secured; stopped trading until --resume",
+            signals=signals,
+        )
+
+    if done_for_day:
+        return Decision(
+            action="hold",
+            reason="winning exit already booked; done for the day",
             signals=signals,
         )
 
