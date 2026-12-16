@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from zoneinfo import ZoneInfo
 
 from options_bot.broker import AlpacaPaperBroker, in_regular_hours
 from options_bot.config import BotConfig, load_config
@@ -26,6 +27,28 @@ def _norm(value: Any) -> str:
     return text
 
 
+CT = ZoneInfo("America/Chicago")
+
+
+def _ct_day(value: Any) -> Optional[str]:
+    """Calendar day in America/Chicago for a fill timestamp."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        stamp = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return stamp.astimezone(CT).date().isoformat()
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(CT).date().isoformat()
+
+
 def _iso(value: Any) -> Optional[str]:
     if value is None:
         return None
@@ -41,6 +64,9 @@ def options_realized_pnl(filled_orders: list[Any], multiplier: int = 100) -> dic
     closed = 0
     wins = 0
     losses = 0
+    by_day: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"realizedPnl": 0.0, "closedTrades": 0, "wins": 0, "losses": 0}
+    )
     for order in filled_orders:
         symbol = str(getattr(order, "symbol", "") or "")
         if not is_option_symbol(symbol):
@@ -72,11 +98,37 @@ def options_realized_pnl(filled_orders: list[Any], multiplier: int = 100) -> dic
                 wins += 1
             elif trade_pnl < 0:
                 losses += 1
+            day = _ct_day(getattr(order, "filled_at", None))
+            if day:
+                bucket = by_day[day]
+                bucket["realizedPnl"] += trade_pnl
+                bucket["closedTrades"] += 1
+                if trade_pnl > 0:
+                    bucket["wins"] += 1
+                elif trade_pnl < 0:
+                    bucket["losses"] += 1
+    daily = [
+        {
+            "date": day,
+            "realizedPnl": round(row["realizedPnl"], 2),
+            "closedTrades": row["closedTrades"],
+            "wins": row["wins"],
+            "losses": row["losses"],
+        }
+        for day, row in sorted(by_day.items(), reverse=True)
+    ]
+    today = datetime.now(CT).date().isoformat()
+    today_row = next((row for row in daily if row["date"] == today), None)
     return {
         "realizedPnl": round(realized, 2),
         "closedTrades": closed,
         "wins": wins,
         "losses": losses,
+        "dailyPnl": daily,
+        "todayRealizedPnl": 0.0 if today_row is None else today_row["realizedPnl"],
+        "todayClosedTrades": 0 if today_row is None else today_row["closedTrades"],
+        "todayWins": 0 if today_row is None else today_row["wins"],
+        "todayLosses": 0 if today_row is None else today_row["losses"],
     }
 
 
@@ -243,6 +295,12 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "closedTrades": realized["closedTrades"],
             "wins": realized["wins"],
             "losses": realized["losses"],
+            "todayPnl": round(unrealized + realized["todayRealizedPnl"], 2),
+            "todayRealizedPnl": realized["todayRealizedPnl"],
+            "todayClosedTrades": realized["todayClosedTrades"],
+            "todayWins": realized["todayWins"],
+            "todayLosses": realized["todayLosses"],
+            "dailyPnl": realized["dailyPnl"],
         },
         "positions": positions,
         "recentFills": recent,

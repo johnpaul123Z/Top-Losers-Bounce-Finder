@@ -25,6 +25,17 @@ const formatWhen = (iso) => {
   return d.toLocaleString();
 };
 
+const formatDay = (iso) => {
+  if (!iso) return "—";
+  const [year, month, day] = String(iso).split("-").map(Number);
+  if (!year || !month || !day) return String(iso);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+};
+
 function OptionsDashboard({ embedded = false }) {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -65,6 +76,7 @@ function OptionsDashboard({ embedded = false }) {
 
   const positions = data?.positions ?? [];
   const fills = data?.recentFills ?? [];
+  const daily = data?.summary?.dailyPnl ?? [];
   const open = Boolean(data?.clock?.isOpen && data?.clock?.regularHours);
   const halted = Boolean(data?.bot?.profitsSecured);
 
@@ -120,6 +132,10 @@ function OptionsDashboard({ embedded = false }) {
       {status === "ready" && data && (
         <>
           <section className="grid stats pnl-stats">
+            <article className="card stat">
+              <p>Today</p>
+              <h2 className={pnlClass(data.summary?.todayPnl)}>{money(data.summary?.todayPnl)}</h2>
+            </article>
             <article className="card stat">
               <p>Options unrealized</p>
               <h2 className={pnlClass(data.summary?.unrealizedPnl)}>{money(data.summary?.unrealizedPnl)}</h2>
@@ -226,6 +242,44 @@ function OptionsDashboard({ embedded = false }) {
                 <li>Last bar: {data.bot?.lastBarTs || "—"}</li>
                 <li>Next open: {formatWhen(data.clock?.nextOpen)}</li>
               </ul>
+            </article>
+          </section>
+
+          <section className="grid">
+            <article className="card">
+              <div className="table-head">
+                <h3>Daily P/L</h3>
+                <p>America/Chicago · realized on the sell</p>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      <th>Closed</th>
+                      <th>W / L</th>
+                      <th>Realized</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {daily.length === 0 && (
+                      <tr>
+                        <td colSpan={4}>No closed option trades yet.</td>
+                      </tr>
+                    )}
+                    {daily.map((day) => (
+                      <tr key={day.date}>
+                        <td>{formatDay(day.date)}</td>
+                        <td>{day.closedTrades}</td>
+                        <td>
+                          {day.wins}W / {day.losses}L
+                        </td>
+                        <td className={pnlClass(day.realizedPnl)}>{money(day.realizedPnl)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </article>
           </section>
 

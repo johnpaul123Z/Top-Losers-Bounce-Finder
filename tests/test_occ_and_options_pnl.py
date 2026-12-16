@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from options_bot.contracts import is_option_symbol, parse_occ
@@ -23,3 +24,42 @@ def test_options_fifo_includes_100_multiplier():
     assert stats["realizedPnl"] == 100.0
     assert stats["closedTrades"] == 1
     assert stats["wins"] == 1
+
+
+def test_daily_pnl_uses_the_chicago_sell_date():
+    orders = [
+        SimpleNamespace(
+            symbol="QQQ261216C00636000",
+            side="buy",
+            filled_qty=1,
+            filled_avg_price=2.30,
+            filled_at=datetime(2026, 12, 16, 14, 31, tzinfo=timezone.utc),
+        ),
+        SimpleNamespace(
+            symbol="QQQ261216C00636000",
+            side="sell",
+            filled_qty=1,
+            filled_avg_price=2.01,
+            filled_at=datetime(2026, 12, 16, 14, 38, tzinfo=timezone.utc),
+        ),
+        SimpleNamespace(
+            symbol="QQQ261215P00631000",
+            side="buy",
+            filled_qty=1,
+            filled_avg_price=3.96,
+            filled_at=datetime(2026, 12, 15, 20, 11, tzinfo=timezone.utc),
+        ),
+        SimpleNamespace(
+            symbol="QQQ261215P00631000",
+            side="sell",
+            filled_qty=1,
+            filled_avg_price=4.23,
+            filled_at=datetime(2026, 12, 15, 20, 21, tzinfo=timezone.utc),
+        ),
+    ]
+    stats = options_realized_pnl(orders, multiplier=100)
+    assert stats["realizedPnl"] == -2.0
+    by_day = {row["date"]: row for row in stats["dailyPnl"]}
+    assert by_day["2026-12-16"]["realizedPnl"] == -29.0
+    assert by_day["2026-12-15"]["realizedPnl"] == 27.0
+    assert stats["dailyPnl"][0]["date"] == "2026-12-16"
