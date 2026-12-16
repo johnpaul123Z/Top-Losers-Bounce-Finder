@@ -12,7 +12,7 @@ halt_after_take_profit: false
 # Any winning exit, including a small one, ends new trades for that session.
 stop_after_profit: true
 starting_contracts: 1
-# Losing streak buys 1 three times, 2 twice, then three times at each size through 20.
+# Losing streak: 1, 2, 2, 3, 3, 3, 4 four times, through 20 twenty times.
 max_contracts: 20
 # New EMA-cross entries allowed all regular session. A losing reverse uses the next rung.
 first_cross_only: false

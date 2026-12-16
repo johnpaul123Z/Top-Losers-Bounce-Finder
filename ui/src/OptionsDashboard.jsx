@@ -368,8 +368,8 @@ function OptionsDashboard({ embedded = false }) {
                 </li>
                 <li>
                   Take profit: any amount, then done for the day. Each morning starts at{" "}
-                  {data.bot?.startingContracts ?? 1}. Losses buy 1, 1, 1, then 2, 2, then three
-                  times at each size up to 20.
+                  {data.bot?.startingContracts ?? 1}. Losses buy 1, then 2, 2, then 3, 3, 3, with
+                  each size used that many times up to 20.
                 </li>
                 <li>
                   Status:{" "}

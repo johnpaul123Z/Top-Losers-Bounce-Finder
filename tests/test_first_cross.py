@@ -34,7 +34,7 @@ def test_losing_call_reverses_to_puts_when_5_and_200_cross_down():
     )
     assert decision.action == "flip_to_puts"
     assert decision.option_type == "put"
-    assert decision.qty == 1
+    assert decision.qty == 2
 
 
 def test_winning_call_sells_on_5_ema_cross_without_a_200_cross():
@@ -66,7 +66,7 @@ def test_losing_put_reverses_to_calls_when_5_and_200_cross_up():
     )
     assert decision.action == "flip_to_calls"
     assert decision.option_type == "call"
-    assert decision.qty == 1
+    assert decision.qty == 2
 
 
 def test_first_cross_blocks_later_entry():
