@@ -63,6 +63,7 @@ class OptionsBot:
         self.state.halted_at = None
         self.state.last_trade = None
         self.state.profit_stop_date = None
+        self.state.loss_stop_date = None
         self.state.day_stop_checked = None
         self.state.applied_pnl_reset_at = stamp
         log_event(logger, "pnl_reset", at=stamp, size=self.state.size)
@@ -86,6 +87,7 @@ class OptionsBot:
         self.state.day_realized_pnl = 0.0
         self.state.size_session_date = session_date
         self.state.profit_stop_date = None
+        self.state.loss_stop_date = None
         self.state.day_stop_checked = None
         if old != self.state.size:
             log_event(
@@ -228,6 +230,7 @@ class OptionsBot:
             ):
                 self._secure_profits(pnl, reason=decision.reason)
             self._remember_profit(pnl, bar_ts)
+            self._remember_max_loss(pnl, bar_ts)
             if bar_ts:
                 self.state.last_bar_ts = bar_ts
             self.persist()
@@ -236,6 +239,7 @@ class OptionsBot:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
             self._remember_profit(pnl, bar_ts)
+            self._remember_max_loss(pnl, bar_ts)
             if self._stopped_today(bar_ts):
                 self._skip_day("put", bar_ts)
                 return
@@ -245,6 +249,7 @@ class OptionsBot:
             pnl = self._close(reason=decision.reason)
             self._apply_pnl(pnl, hit_take_profit=False)
             self._remember_profit(pnl, bar_ts)
+            self._remember_max_loss(pnl, bar_ts)
             if self._stopped_today(bar_ts):
                 self._skip_day("call", bar_ts)
                 return
@@ -315,13 +320,37 @@ class OptionsBot:
         self.persist()
 
     def _stopped_today(self, when: Optional[str] = None) -> bool:
-        if not self.cfg.stop_after_profit:
-            return False
         if when and len(str(when)) > 10:
             session = _session_date(when)
         else:
             session = when or datetime.now(ET).date().isoformat()
-        return bool(session and self.state.profit_stop_date == session)
+        if not session:
+            return False
+        if self.cfg.stop_after_profit and self.state.profit_stop_date == session:
+            return True
+        return bool(self.cfg.stop_after_max_loss and self.state.loss_stop_date == session)
+
+    def _remember_max_loss(self, pnl: Optional[float], bar_ts: Optional[str]) -> None:
+        """A losing exit at the largest size ends the day as a loss."""
+        if not self.cfg.stop_after_max_loss or pnl is None or pnl >= 0:
+            return
+        cap = int(self.cfg.max_contracts)
+        qty = int((self.state.last_trade or {}).get("qty") or 0)
+        if cap <= 0 or qty < cap:
+            return
+        session = _session_date(bar_ts) if bar_ts else datetime.now(ET).date().isoformat()
+        if not session:
+            return
+        self.state.loss_stop_date = session
+        log_event(
+            logger,
+            "day_stop",
+            pnl=pnl,
+            qty=qty,
+            day_pnl=self.state.day_realized_pnl,
+            session_date=session,
+            reason=f"lost at {qty} contracts; day booked as a loss, done for the day",
+        )
 
     def _remember_profit(self, pnl: Optional[float], bar_ts: Optional[str]) -> None:
         if not self.cfg.stop_after_profit or pnl is None:
@@ -343,7 +372,7 @@ class OptionsBot:
         )
 
     def _skip_day(self, option_type: str, bar_ts: Optional[str]) -> None:
-        log_event(logger, "skip_entry", reason="daily pnl is positive; done for the day", option_type=option_type)
+        log_event(logger, "skip_entry", reason="done for the day (green, or lost at max size)", option_type=option_type)
         if bar_ts:
             self.state.last_bar_ts = bar_ts
         self.persist()

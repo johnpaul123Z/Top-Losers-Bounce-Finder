@@ -166,6 +166,89 @@ def test_winning_flip_does_not_open_the_other_side(tmp_path: Path):
     assert bot.broker.buys == 0
 
 
+def _max_size_cfg(tmp_path: Path, **overrides) -> BotConfig:
+    return BotConfig(
+        state_path=str(tmp_path / "state.json"),
+        log_path=str(tmp_path / "bot.log"),
+        **overrides,
+    )
+
+
+def test_losing_exit_at_max_size_ends_the_day(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path), skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.5)
+    bot.state.set_position(OpenPosition(option_type="call", qty=20, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=20, option_type="call"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.loss_stop_date == "2026-12-16"
+    assert bot.state.profit_stop_date is None
+    bot.execute(
+        Decision(action="enter_put", reason="next cross", qty=20, option_type="put"),
+        bar_ts="2026-12-16 16:41:00+00:00",
+    )
+    assert bot.state.open_position() is None
+    assert bot.broker.buys == 0
+    assert load_state(bot.cfg.state_path).loss_stop_date == "2026-12-16"
+
+
+def test_losing_flip_at_max_size_does_not_open_the_other_side(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path), skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.5)
+    bot.state.set_position(OpenPosition(option_type="call", qty=20, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="flip_to_puts", reason="both crosses", qty=20, option_type="put"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.loss_stop_date == "2026-12-16"
+    assert bot.state.open_position() is None
+    assert bot.broker.buys == 0
+
+
+def test_losing_exit_below_max_size_keeps_trading(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path), skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.5)
+    bot.state.set_position(OpenPosition(option_type="call", qty=16, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=16, option_type="call"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.loss_stop_date is None
+
+
+def test_winning_exit_at_max_size_does_not_book_a_loss_day(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path), skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(2.1)
+    bot.state.day_realized_pnl = -5000.0
+    bot.state.set_position(OpenPosition(option_type="call", qty=20, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=20, option_type="call"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.loss_stop_date is None
+    assert bot.state.profit_stop_date is None
+
+
+def test_max_loss_stop_can_be_turned_off(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path, stop_after_max_loss=False), skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.5)
+    bot.state.set_position(OpenPosition(option_type="call", qty=20, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=20, option_type="call"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.loss_stop_date is None
+
+
+def test_next_session_clears_the_max_loss_stop(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path), skip_broker=True, dry_run=True)
+    bot.state.size_session_date = "2026-12-16"
+    bot.state.loss_stop_date = "2026-12-16"
+    bot.reset_size_if_new_session("2026-12-17")
+    assert bot.state.loss_stop_date is None
+
+
 def test_pnl_reset_clears_the_day_stop_and_size(tmp_path: Path):
     cfg = BotConfig(
         state_path=str(tmp_path / "state.json"),

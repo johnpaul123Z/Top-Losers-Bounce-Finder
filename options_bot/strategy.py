@@ -194,7 +194,7 @@ def evaluate(
     if done_for_day:
         return Decision(
             action="hold",
-            reason="daily P/L is positive; done for the day",
+            reason="done for the day (green, or lost at max size)",
             signals=signals,
         )
 

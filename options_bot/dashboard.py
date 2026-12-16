@@ -359,7 +359,7 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "takeProfitDollars": cfg.take_profit_dollars,
             "useTakeProfit": bool(cfg.use_take_profit),
             "haltAfterTakeProfit": bool(cfg.halt_after_take_profit),
-            "doneForDay": state.profit_stop_date == datetime.now(ET).date().isoformat(),
+            "doneForDay": datetime.now(ET).date().isoformat() in {state.profit_stop_date, state.loss_stop_date},
             "startingContracts": cfg.starting_contracts,
             "maxContracts": cfg.max_contracts,
             "firstCrossOnly": bool(cfg.first_cross_only),

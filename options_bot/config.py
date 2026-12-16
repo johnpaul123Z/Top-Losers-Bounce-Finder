@@ -22,6 +22,8 @@ class BotConfig:
     halt_after_take_profit: bool = False
     # Any winning close stops new entries until the next regular session.
     stop_after_profit: bool = True
+    # A losing exit at max_contracts ends the day. The session is booked as a loss.
+    stop_after_max_loss: bool = True
     starting_contracts: int = 1
     # Losing streak doubles: 1, 2, 4, 8, 16, then stay at 20.
     max_contracts: int = 20
