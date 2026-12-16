@@ -108,6 +108,25 @@ def test_winning_flip_does_not_open_the_other_side(tmp_path: Path):
     assert bot.broker.buys == 0
 
 
+def test_pnl_reset_clears_the_day_stop_and_size(tmp_path: Path):
+    cfg = BotConfig(
+        state_path=str(tmp_path / "state.json"),
+        log_path=str(tmp_path / "bot.log"),
+        pnl_reset_at="2026-12-16T18:51:46+00:00",
+    )
+    bot = OptionsBot(cfg, skip_broker=True, dry_run=True)
+    bot.state.size = 16
+    bot.state.profit_stop_date = "2026-12-16"
+    bot.state.day_stop_checked = "2026-12-16"
+    bot.apply_pnl_reset()
+    assert bot.state.size == 2
+    assert bot.state.profit_stop_date is None
+    assert bot.state.day_stop_checked is None
+    bot.state.size = 8
+    bot.apply_pnl_reset()
+    assert bot.state.size == 8
+
+
 def test_next_session_clears_the_day_stop(tmp_path: Path):
     cfg = BotConfig(state_path=str(tmp_path / "state.json"), log_path=str(tmp_path / "bot.log"))
     bot = OptionsBot(cfg, skip_broker=True, dry_run=True)

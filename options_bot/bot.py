@@ -60,6 +60,8 @@ class OptionsBot:
         self.state.profits_secured = False
         self.state.halted_at = None
         self.state.last_trade = None
+        self.state.profit_stop_date = None
+        self.state.day_stop_checked = None
         self.state.applied_pnl_reset_at = stamp
         log_event(logger, "pnl_reset", at=stamp, size=self.state.size)
         self.persist()
