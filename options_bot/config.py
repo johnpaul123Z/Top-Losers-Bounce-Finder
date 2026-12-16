@@ -44,6 +44,8 @@ class BotConfig:
     otm_steps: int = 2
     state_path: str = "data/options_bot_state.json"
     log_path: str = "data/options_bot.log"
+    # Fills before this UTC timestamp are left off the desk. Empty counts everything.
+    pnl_reset_at: str = ""
 
     def clamp_qty(self, qty: int) -> int:
         return max(self.starting_contracts, min(int(qty), self.max_contracts))

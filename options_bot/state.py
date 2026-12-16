@@ -25,6 +25,7 @@ class BotState:
     size_session_date: Optional[str] = None
     premarket_high: Optional[float] = None
     premarket_low: Optional[float] = None
+    applied_pnl_reset_at: Optional[str] = None
     updated_at: Optional[str] = None
 
     def open_position(self) -> Optional[OpenPosition]:
@@ -69,6 +70,7 @@ def load_state(path: str | Path, starting_size: int = 1) -> BotState:
         size_session_date=raw.get("size_session_date"),
         premarket_high=raw.get("premarket_high"),
         premarket_low=raw.get("premarket_low"),
+        applied_pnl_reset_at=raw.get("applied_pnl_reset_at"),
         updated_at=raw.get("updated_at"),
     )
 

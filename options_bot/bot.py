@@ -45,6 +45,25 @@ class OptionsBot:
         self.state = load_state(cfg.state_path, starting_size=cfg.starting_contracts)
         self.state.size = cfg.clamp_qty(self.state.size)
 
+    def apply_pnl_reset(self) -> None:
+        """One-time flatten and size reset when the desk scoreboard starts over."""
+        stamp = str(getattr(self.cfg, "pnl_reset_at", "") or "").strip()
+        if not stamp or self.state.applied_pnl_reset_at == stamp:
+            return
+        if self.broker is not None and not self.dry_run:
+            try:
+                self.broker.close_all_options()
+            except Exception as exc:  # noqa: BLE001 — still clear the local book
+                log_event(logger, "pnl_reset_flatten_failed", error=str(exc))
+        self.state.set_position(None)
+        self.state.size = self.cfg.starting_contracts
+        self.state.profits_secured = False
+        self.state.halted_at = None
+        self.state.last_trade = None
+        self.state.applied_pnl_reset_at = stamp
+        log_event(logger, "pnl_reset", at=stamp, size=self.state.size)
+        self.persist()
+
     def attach_broker(self) -> AlpacaPaperBroker:
         if self.broker is None:
             self.broker = AlpacaPaperBroker(self.cfg)
@@ -377,6 +396,7 @@ class OptionsBot:
 
     def step_once(self) -> Decision:
         broker = self.attach_broker()
+        self.apply_pnl_reset()
         if not broker.is_market_open() and not self.dry_run:
             clock = broker.clock()
             decision = Decision(action="hold", reason="regular session closed; no trading")

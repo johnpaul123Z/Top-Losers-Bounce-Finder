@@ -37,3 +37,6 @@ session_flatten_et: "15:59"
 bar_lookback_minutes: 500
 state_path: data/options_bot_state.json
 log_path: data/options_bot.log
+# Desk P/L and the trade list start over at this time. Earlier paper fills stay
+# at the broker and are not shown. 9:02 AM CT on 2026-12-16.
+pnl_reset_at: "2026-12-16T15:02:48+00:00"

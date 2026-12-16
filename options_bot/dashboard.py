@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+import time
+from datetime import datetime, time as dtime, timezone
 from pathlib import Path
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
@@ -149,6 +150,83 @@ def _tail_logs(path: Path, limit: int = 40) -> list[dict[str, Any]]:
     return events
 
 
+def _parse_reset(stamp: str) -> Optional[datetime]:
+    text = str(stamp or "").strip()
+    if not text:
+        return None
+    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _order_filled_at(order: Any) -> Optional[datetime]:
+    value = getattr(order, "filled_at", None) or getattr(order, "submitted_at", None)
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def orders_after_reset(orders: list[Any], reset_at: str) -> list[Any]:
+    """Drop fills from before the scoreboard restart."""
+    cutoff = _parse_reset(reset_at)
+    if cutoff is None:
+        return orders
+    kept = []
+    for order in orders:
+        filled = _order_filled_at(order)
+        if filled is None or filled >= cutoff:
+            kept.append(order)
+    return kept
+
+
+_chart_cache: dict[str, Any] = {"at": 0.0, "rows": []}
+
+
+def ema_chart_bars(broker, cfg: BotConfig, *, cache_seconds: float = 20.0) -> list[dict[str, Any]]:
+    """Today's 1-minute bars from 7:00 AM CT, with the 200 EMA from the full series."""
+    now = time.time()
+    if _chart_cache["rows"] and now - float(_chart_cache["at"]) < cache_seconds:
+        return _chart_cache["rows"]
+    from options_bot.indicators import ema
+
+    try:
+        frame = broker.fetch_minute_bars()
+    except Exception:
+        return _chart_cache["rows"]
+    if frame is None or frame.empty:
+        return []
+    series = ema(frame["close"], cfg.ema_length)
+    et = ZoneInfo("America/New_York")
+    today = datetime.now(et).date()
+    start = dtime(8, 0)  # 7:00 AM CT
+    rows: list[dict[str, Any]] = []
+    for ts, bar in frame.iterrows():
+        stamp = ts.tz_convert(et)
+        if stamp.date() != today or stamp.time() < start:
+            continue
+        value = series.loc[ts]
+        rows.append(
+            {
+                "t": ts.isoformat(),
+                "o": round(float(bar["open"]), 4),
+                "h": round(float(bar["high"]), 4),
+                "l": round(float(bar["low"]), 4),
+                "c": round(float(bar["close"]), 4),
+                "ema": None if value != value else round(float(value), 4),
+            }
+        )
+    _chart_cache["at"] = now
+    _chart_cache["rows"] = rows
+    return rows
+
+
 def serialize_position(pos: Any) -> dict[str, Any]:
     symbol = str(getattr(pos, "symbol", "") or "")
     occ = parse_occ(symbol)
@@ -207,8 +285,8 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
         and _to_float(getattr(o, "filled_qty", 0)) > 0
     ]
     filled_sorted = sorted(
-        filled,
-        key=lambda o: getattr(o, "filled_at", None) or getattr(o, "submitted_at", None) or datetime.min.replace(tzinfo=timezone.utc),
+        orders_after_reset(filled, cfg.pnl_reset_at),
+        key=lambda o: _order_filled_at(o) or datetime.min.replace(tzinfo=timezone.utc),
     )
     realized = options_realized_pnl(filled_sorted, multiplier=cfg.option_multiplier)
 
@@ -301,8 +379,10 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
             "todayWins": realized["todayWins"],
             "todayLosses": realized["todayLosses"],
             "dailyPnl": realized["dailyPnl"],
+            "pnlResetAt": cfg.pnl_reset_at or None,
         },
         "positions": positions,
         "recentFills": recent,
+        "bars": ema_chart_bars(broker, cfg),
         "signals": logs,
     }

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from options_bot.contracts import is_option_symbol, parse_occ
-from options_bot.dashboard import options_realized_pnl
+from options_bot.dashboard import options_realized_pnl, orders_after_reset
 
 
 def test_parse_qqq_occ_call():
@@ -24,6 +24,13 @@ def test_options_fifo_includes_100_multiplier():
     assert stats["realizedPnl"] == 100.0
     assert stats["closedTrades"] == 1
     assert stats["wins"] == 1
+
+
+def test_pnl_reset_drops_earlier_fills():
+    before = SimpleNamespace(filled_at=datetime(2026, 12, 16, 14, 0, tzinfo=timezone.utc))
+    after = SimpleNamespace(filled_at=datetime(2026, 12, 16, 15, 30, tzinfo=timezone.utc))
+    kept = orders_after_reset([before, after], "2026-12-16T15:02:48+00:00")
+    assert kept == [after]
 
 
 def test_daily_pnl_uses_the_chicago_sell_date():

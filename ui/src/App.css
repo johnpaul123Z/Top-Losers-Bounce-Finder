@@ -226,6 +226,25 @@ ul {
   font-size: 0.82rem;
 }
 
+.ema-chart {
+  width: 100%;
+  height: 280px;
+  display: block;
+}
+
+.ema-line {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-label {
+  fill: #94a3b8;
+  font-size: 11px;
+}
+
 .table-head {
   display: flex;
   justify-content: space-between;

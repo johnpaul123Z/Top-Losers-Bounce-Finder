@@ -36,6 +36,74 @@ const formatDay = (iso) => {
   });
 };
 
+function EmaChart({ bars }) {
+  if (!bars?.length) {
+    return <p className="chart-caption">Waiting for 1-minute bars.</p>;
+  }
+  const width = 720;
+  const height = 280;
+  const pad = { l: 8, r: 56, t: 14, b: 28 };
+  const prices = bars.flatMap((bar) => [bar.h, bar.l, bar.ema].filter((value) => value != null));
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const span = Math.max(max - min, 0.05);
+  const innerW = width - pad.l - pad.r;
+  const innerH = height - pad.t - pad.b;
+  const xAt = (i) => pad.l + ((i + 0.5) / bars.length) * innerW;
+  const yAt = (price) => pad.t + (1 - (price - min) / span) * innerH;
+  const body = Math.max(2, (innerW / bars.length) * 0.62);
+  const emaPath = bars
+    .map((bar, i) => (bar.ema == null ? null : `${i === 0 || bars[i - 1].ema == null ? "M" : "L"} ${xAt(i).toFixed(2)} ${yAt(bar.ema).toFixed(2)}`))
+    .filter(Boolean)
+    .join(" ");
+  const ticks = [0, Math.floor(bars.length / 2), bars.length - 1];
+  const last = bars[bars.length - 1];
+
+  return (
+    <div className="chart-wrap">
+      <svg viewBox={`0 0 ${width} ${height}`} className="ema-chart" role="img" aria-label="QQQ 1-minute bars and 200 EMA">
+        {[min, (min + max) / 2, max].map((price) => (
+          <g key={price}>
+            <line x1={pad.l} x2={width - pad.r} y1={yAt(price)} y2={yAt(price)} className="chart-zero" />
+            <text x={width - pad.r + 6} y={yAt(price) + 4} className="chart-label">
+              {price.toFixed(2)}
+            </text>
+          </g>
+        ))}
+        {bars.map((bar, i) => {
+          const up = bar.c >= bar.o;
+          const color = up ? "#22c55e" : "#f43f5e";
+          const high = yAt(bar.h);
+          const low = yAt(bar.l);
+          const top = yAt(Math.max(bar.o, bar.c));
+          const bottom = yAt(Math.min(bar.o, bar.c));
+          return (
+            <g key={bar.t}>
+              <line x1={xAt(i)} x2={xAt(i)} y1={high} y2={low} stroke={color} strokeWidth="1" />
+              <rect
+                x={xAt(i) - body / 2}
+                y={top}
+                width={body}
+                height={Math.max(bottom - top, 1)}
+                fill={color}
+              />
+            </g>
+          );
+        })}
+        <path d={emaPath} className="ema-line" />
+        {ticks.map((i) => (
+          <text key={bars[i].t} x={xAt(i)} y={height - 8} textAnchor="middle" className="chart-label">
+            {new Date(bars[i].t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+          </text>
+        ))}
+      </svg>
+      <p className="chart-caption">
+        200 EMA {last.ema != null ? money(last.ema) : "—"} · last close {money(last.c)} · premarket and overnight are in the average
+      </p>
+    </div>
+  );
+}
+
 function OptionsDashboard({ embedded = false }) {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -131,6 +199,14 @@ function OptionsDashboard({ embedded = false }) {
 
       {status === "ready" && data && (
         <>
+          <section className="card">
+            <div className="table-head">
+              <h3>QQQ 1-minute and 200 EMA</h3>
+              <p>From 7:00 AM CT</p>
+            </div>
+            <EmaChart bars={data.bars ?? []} />
+          </section>
+
           <section className="grid stats pnl-stats">
             <article className="card stat">
               <p>Today</p>
