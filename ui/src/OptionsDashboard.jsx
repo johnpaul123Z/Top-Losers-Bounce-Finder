@@ -367,7 +367,7 @@ function OptionsDashboard({ embedded = false }) {
                     : "EMA cross only"}
                 </li>
                 <li>
-                  Take profit: any amount, then done for the day. Each morning starts at{" "}
+                  Done for the day when the day's P/L is positive. Each morning starts at{" "}
                   {data.bot?.startingContracts ?? 1}. Losses buy 1, then 2, 2, then 3, 3, 3, with
                   each size used that many times up to 20.
                 </li>

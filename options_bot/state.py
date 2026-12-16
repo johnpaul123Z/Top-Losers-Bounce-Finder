@@ -17,6 +17,7 @@ def _now_iso() -> str:
 class BotState:
     size: int = 1
     losses_today: int = 0
+    day_realized_pnl: float = 0.0
     last_bar_ts: Optional[str] = None
     position: Optional[dict[str, Any]] = None
     last_trade: Optional[dict[str, Any]] = None
@@ -65,6 +66,7 @@ def load_state(path: str | Path, starting_size: int = 1) -> BotState:
     return BotState(
         size=int(raw.get("size") or starting_size),
         losses_today=int(raw.get("losses_today") or 0),
+        day_realized_pnl=float(raw.get("day_realized_pnl") or 0.0),
         last_bar_ts=raw.get("last_bar_ts"),
         position=raw.get("position"),
         last_trade=raw.get("last_trade"),

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from options_bot.bot import OptionsBot
-from options_bot.broker import OrderFill
+from options_bot.broker import ContractPick, OrderFill
 from options_bot.config import BotConfig
 from options_bot.state import load_state
 from options_bot.strategy import Decision, OpenPosition
@@ -21,6 +21,12 @@ class _FillBroker:
     def submit_buy(self, symbol: str, qty: int, dry_run: bool = False) -> OrderFill:
         self.buys += 1
         return OrderFill("buy-1", symbol, qty, "buy", 1.0, "filled")
+
+    def open_option_positions(self):
+        return []
+
+    def pick_near_term_contract(self, option_type: str) -> ContractPick:
+        return ContractPick("QQQput", option_type, 600.0, "2026-12-16", 620.0, "otm")
 
 
 def test_execute_take_profit_halts_and_persists(tmp_path: Path):
@@ -73,6 +79,58 @@ def test_winning_exit_stops_the_rest_of_the_day(tmp_path: Path):
     )
     assert bot.state.open_position() is None
     assert bot.broker.buys == 0
+
+
+def test_a_small_win_does_not_stop_a_red_day(tmp_path: Path):
+    cfg = BotConfig(
+        state_path=str(tmp_path / "state.json"),
+        log_path=str(tmp_path / "bot.log"),
+        stop_after_profit=True,
+    )
+    bot = OptionsBot(cfg, skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.0)
+    bot.state.set_position(OpenPosition(option_type="call", qty=1, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=1, option_type="call"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.day_realized_pnl == -100.0
+    assert bot.state.profit_stop_date is None
+    bot.broker.exit_price = 1.2
+    bot.state.set_position(OpenPosition(option_type="put", qty=1, entry_price=1.0, symbol="QQQput"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=1, option_type="put"),
+        bar_ts="2026-12-16 16:41:00+00:00",
+    )
+    assert bot.state.day_realized_pnl == -80.0
+    assert bot.state.profit_stop_date is None
+    bot.broker.exit_price = 2.0
+    bot.state.set_position(OpenPosition(option_type="call", qty=1, entry_price=1.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="signal_exit", reason="5 ema", qty=1, option_type="call"),
+        bar_ts="2026-12-16 16:42:00+00:00",
+    )
+    assert bot.state.day_realized_pnl == 20.0
+    assert bot.state.profit_stop_date == "2026-12-16"
+
+
+def test_winning_flip_still_opens_while_the_day_is_red(tmp_path: Path):
+    cfg = BotConfig(
+        state_path=str(tmp_path / "state.json"),
+        log_path=str(tmp_path / "bot.log"),
+        stop_after_profit=True,
+    )
+    bot = OptionsBot(cfg, skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.5)
+    bot.state.day_realized_pnl = -500.0
+    bot.state.set_position(OpenPosition(option_type="call", qty=1, entry_price=1.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="flip_to_puts", reason="both crosses", qty=1, option_type="put"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.profit_stop_date is None
+    assert bot.state.open_position() is not None
+    assert bot.broker.buys == 1
 
 
 def test_losing_exit_does_not_stop_the_day(tmp_path: Path):

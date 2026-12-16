@@ -6,7 +6,7 @@ Run it on your laptop, or on Render: the existing `ai-bounce-finder` web service
 
 ## Risk warning
 
-Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close) until a winning exit. A losing streak buys **1, then 2 twice, 3 three times, and so on through 20**. Size **resets to 1 each trading day**. Open options are **sold at 2:59 PM CT**. Nothing is held overnight. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
+Entries are allowed **all regular session** (8:30 CT open through the 3:00 CT close) until the day's realized P/L is positive. A losing streak buys **1, then 2 twice, 3 three times, and so on through 20**. Size **resets to 1 each trading day**. Open options are **sold at 2:59 PM CT**. Nothing is held overnight. A short losing streak can still **blow the paper (or any) account**. Options can expire worthless. This is not investment advice.
 
 ## Run on your laptop
 
@@ -45,7 +45,7 @@ Underlying: **QQQ**. Bars: **1-minute**, including premarket and overnight so th
 
 1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys a near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down.
 2. **Sell on the 5 EMA.** A 1m close **across the 5 EMA** against the open option sells it, win or loss. If that same bar also closes through the 200 EMA and the exit is a loss, it buys the other side.
-3. **Done after any profit.** Any winning exit, of any amount, stops new trades for the rest of that session. The next session starts again at 1 contract. A losing exit steps to the next rung, and the size stops at 20.
+3. **Done when the day is green.** New trades stop once that session's realized P/L is positive. A single winning exit does not stop the day while the session is still red. The next session starts again at 1 contract. A losing exit steps to the next rung, and the size stops at 20.
 4. **No overnight holds.** Any open option is sold at **15:59 ET / 2:59 CT**. No new entry on that bar.
 5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 

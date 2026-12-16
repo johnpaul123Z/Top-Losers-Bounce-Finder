@@ -194,7 +194,7 @@ def evaluate(
     if done_for_day:
         return Decision(
             action="hold",
-            reason="winning exit already booked; done for the day",
+            reason="daily P/L is positive; done for the day",
             signals=signals,
         )
 

@@ -58,6 +58,7 @@ class OptionsBot:
         self.state.set_position(None)
         self.state.size = self.cfg.starting_contracts
         self.state.losses_today = 0
+        self.state.day_realized_pnl = 0.0
         self.state.profits_secured = False
         self.state.halted_at = None
         self.state.last_trade = None
@@ -82,6 +83,7 @@ class OptionsBot:
         old = self.state.size
         self.state.size = self.cfg.starting_contracts
         self.state.losses_today = 0
+        self.state.day_realized_pnl = 0.0
         self.state.size_session_date = session_date
         self.state.profit_stop_date = None
         self.state.day_stop_checked = None
@@ -322,28 +324,32 @@ class OptionsBot:
         return bool(session and self.state.profit_stop_date == session)
 
     def _remember_profit(self, pnl: Optional[float], bar_ts: Optional[str]) -> None:
-        if not self.cfg.stop_after_profit or pnl is None or pnl <= 0:
+        if not self.cfg.stop_after_profit or pnl is None:
             return
         session = _session_date(bar_ts) if bar_ts else datetime.now(ET).date().isoformat()
         if not session:
+            return
+        self.state.day_realized_pnl = round(self.state.day_realized_pnl + float(pnl), 2)
+        if self.state.day_realized_pnl <= 0:
             return
         self.state.profit_stop_date = session
         log_event(
             logger,
             "day_stop",
             pnl=pnl,
+            day_pnl=self.state.day_realized_pnl,
             session_date=session,
-            reason="winning exit; done for the day",
+            reason="daily pnl is positive; done for the day",
         )
 
     def _skip_day(self, option_type: str, bar_ts: Optional[str]) -> None:
-        log_event(logger, "skip_entry", reason="winning exit; done for the day", option_type=option_type)
+        log_event(logger, "skip_entry", reason="daily pnl is positive; done for the day", option_type=option_type)
         if bar_ts:
             self.state.last_bar_ts = bar_ts
         self.persist()
 
     def _catch_up_day_stop(self, session_date: Optional[str]) -> None:
-        """Stop today if a winning close is already on the books."""
+        """Stop today when the session's realized P/L is already positive."""
         if not self.cfg.stop_after_profit or not session_date:
             return
         if self.state.profit_stop_date == session_date or self.state.day_stop_checked == session_date:
@@ -351,22 +357,24 @@ class OptionsBot:
         if self.broker is None or self.dry_run:
             return
         try:
-            won = self._session_has_winning_close(session_date)
+            day_pnl = self._session_realized_pnl(session_date)
         except Exception as exc:  # noqa: BLE001 — try again next bar
             log_event(logger, "day_stop_check_failed", error=str(exc))
             return
         self.state.day_stop_checked = session_date
-        if won:
+        self.state.day_realized_pnl = day_pnl
+        if day_pnl > 0:
             self.state.profit_stop_date = session_date
             log_event(
                 logger,
                 "day_stop",
+                day_pnl=day_pnl,
                 session_date=session_date,
-                reason="earlier winning exit; done for the day",
+                reason="daily pnl is positive; done for the day",
             )
         self.persist()
 
-    def _session_has_winning_close(self, session_date: str) -> bool:
+    def _session_realized_pnl(self, session_date: str) -> float:
         from alpaca.trading.requests import GetOrdersRequest
 
         from options_bot.contracts import is_option_symbol
@@ -382,7 +390,10 @@ class OptionsBot:
         ]
         filled = orders_after_reset(filled, self.cfg.pnl_reset_at)
         realized = options_realized_pnl(filled, multiplier=self.cfg.option_multiplier)
-        return any(row["date"] == session_date and row["wins"] > 0 for row in realized["dailyPnl"])
+        for row in realized["dailyPnl"]:
+            if row["date"] == session_date:
+                return float(row["realizedPnl"])
+        return 0.0
 
     def _open(self, option_type: str, qty: int, *, reason: str, bar_ts: Optional[str]) -> None:
         qty = self.cfg.clamp_qty(qty)
