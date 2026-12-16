@@ -36,13 +36,55 @@ const formatDay = (iso) => {
   });
 };
 
-function EmaChart({ bars }) {
+function minuteKey(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setSeconds(0, 0);
+  return d.getTime();
+}
+
+function tradeMarkers(bars, fills) {
+  const indexByMinute = new Map();
+  bars.forEach((bar, i) => {
+    const key = minuteKey(bar.t);
+    if (key != null) indexByMinute.set(key, i);
+  });
+  const placed = [];
+  (fills ?? []).forEach((fill) => {
+    const key = minuteKey(fill.filledAt);
+    if (key == null) return;
+    let index = indexByMinute.get(key);
+    if (index == null) {
+      let best = null;
+      let bestDiff = 90 * 1000;
+      indexByMinute.forEach((i, barKey) => {
+        const diff = Math.abs(barKey - key);
+        if (diff <= bestDiff) {
+          bestDiff = diff;
+          best = i;
+        }
+      });
+      index = best;
+    }
+    if (index == null) return;
+    placed.push({ ...fill, index });
+  });
+  const stacks = new Map();
+  return placed.map((fill) => {
+    const stackKey = `${fill.index}:${fill.side}`;
+    const stack = stacks.get(stackKey) ?? 0;
+    stacks.set(stackKey, stack + 1);
+    return { ...fill, stack };
+  });
+}
+
+function EmaChart({ bars, fills }) {
   if (!bars?.length) {
     return <p className="chart-caption">Waiting for 1-minute bars.</p>;
   }
   const width = 720;
-  const height = 280;
-  const pad = { l: 8, r: 56, t: 14, b: 28 };
+  const height = 320;
+  const pad = { l: 8, r: 56, t: 22, b: 28 };
   const prices = bars.flatMap((bar) => [bar.h, bar.l, bar.ema, bar.ema5].filter((value) => value != null));
   const min = Math.min(...prices);
   const max = Math.max(...prices);
@@ -61,6 +103,13 @@ function EmaChart({ bars }) {
   const ema5Path = linePath("ema5");
   const ticks = [0, Math.floor(bars.length / 2), bars.length - 1];
   const last = bars[bars.length - 1];
+  const markers = tradeMarkers(bars, fills);
+  const markerPoint = (marker) => {
+    const bar = bars[marker.index];
+    const buy = marker.side === "buy";
+    const y = buy ? yAt(bar.l) + 9 + marker.stack * 11 : yAt(bar.h) - 9 - marker.stack * 11;
+    return { x: xAt(marker.index), y: Math.max(10, Math.min(height - pad.b - 2, y)), buy };
+  };
 
   return (
     <div className="chart-wrap">
@@ -95,6 +144,25 @@ function EmaChart({ bars }) {
         })}
         <path d={ema5Path} className="ema-fast-line" />
         <path d={emaPath} className="ema-line" />
+        {markers.map((marker) => {
+          const { x, y, buy } = markerPoint(marker);
+          const tip = y + (buy ? 4 : -4);
+          const points = buy
+            ? `${x},${y - 5} ${x - 4.5},${y + 4} ${x + 4.5},${y + 4}`
+            : `${x},${y + 5} ${x - 4.5},${y - 4} ${x + 4.5},${y - 4}`;
+          const when = new Date(marker.filledAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+          const label = `${buy ? "Buy" : "Sell"} ${Number(marker.qty)} ${marker.optionType || ""} ${marker.symbol} @ ${money(marker.price)} ${when}`;
+          return (
+            <g key={marker.id || `${marker.filledAt}-${marker.side}-${marker.symbol}`}>
+              <polygon points={points} fill={buy ? "#22c55e" : "#f43f5e"} stroke="#0f172a" strokeWidth="0.6">
+                <title>{label}</title>
+              </polygon>
+              <text x={x + 6} y={tip} className="chart-trade-label">
+                {Number(marker.qty)}
+              </text>
+            </g>
+          );
+        })}
         {ticks.map((i) => (
           <text key={bars[i].t} x={xAt(i)} y={height - 8} textAnchor="middle" className="chart-label">
             {new Date(bars[i].t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
@@ -103,6 +171,8 @@ function EmaChart({ bars }) {
       </svg>
       <p className="chart-caption">
         200 EMA {last.ema != null ? money(last.ema) : "—"} · 5 EMA {last.ema5 != null ? money(last.ema5) : "—"} · last close {money(last.c)}
+        {" · "}
+        {markers.length} fills · green buy · red sell
       </p>
     </div>
   );
@@ -208,7 +278,7 @@ function OptionsDashboard({ embedded = false }) {
               <h3>QQQ 1-minute, 200 EMA, and 5 EMA</h3>
               <p>From 7:00 AM CT</p>
             </div>
-            <EmaChart bars={data.bars ?? []} />
+            <EmaChart bars={data.bars ?? []} fills={data.dayFills ?? data.recentFills ?? []} />
           </section>
 
           <section className="grid stats pnl-stats">

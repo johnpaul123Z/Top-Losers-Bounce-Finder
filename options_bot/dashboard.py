@@ -293,11 +293,11 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
     )
     realized = options_realized_pnl(filled_sorted, multiplier=cfg.option_multiplier)
 
-    recent = []
-    for order in reversed(filled_sorted[-30:]):
+    day_fills = []
+    for order in filled_sorted:
         symbol = str(getattr(order, "symbol", "") or "")
         occ = parse_occ(symbol)
-        recent.append(
+        day_fills.append(
             {
                 "id": str(getattr(order, "id", "")),
                 "symbol": symbol,
@@ -310,6 +310,7 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
                 "filledAt": _iso(getattr(order, "filled_at", None)),
             }
         )
+    recent = list(reversed(day_fills[-30:]))
 
     state = load_state(cfg.state_path, starting_size=cfg.starting_contracts)
     bot_pos = state.open_position()
@@ -388,6 +389,7 @@ def build_options_snapshot(cfg: Optional[BotConfig] = None) -> dict[str, Any]:
         },
         "positions": positions,
         "recentFills": recent,
+        "dayFills": day_fills,
         "bars": ema_chart_bars(broker, cfg),
         "signals": logs,
     }
