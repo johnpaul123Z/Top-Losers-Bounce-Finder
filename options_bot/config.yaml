@@ -14,8 +14,8 @@ stop_after_profit: true
 # A losing exit at max_contracts ends the day and books it as a loss.
 stop_after_max_loss: true
 starting_contracts: 1
-# Losing streak doubles: 1, 2, 4, 8, 16, then stay at 30.
-max_contracts: 30
+# Losing streak doubles: 1, 2, 4, 8, 16, then stay at 17.
+max_contracts: 17
 # New EMA-cross entries allowed all regular session. A losing reverse uses the next rung.
 first_cross_only: false
 # 8:30 CT open through the RTH close (3:00 CT / 4:00 ET). 3:30 CT is after the bell.

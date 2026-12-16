@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-DEFAULT_MAX_CONTRACTS = 30
+DEFAULT_MAX_CONTRACTS = 17
 
 
 @lru_cache(maxsize=None)
