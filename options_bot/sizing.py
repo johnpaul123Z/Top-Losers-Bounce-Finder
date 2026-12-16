@@ -12,17 +12,21 @@ def next_size(
     """Martingale size after a closed trade.
 
     - Winning take-profit (+$100) resets to starting_contracts.
-    - A losing exit doubles, capped at max_contracts.
+    - A losing exit doubles. max_contracts of 0 means no cap.
     - Any other result (small winner, breakeven) keeps current_size.
     """
     start = max(1, int(starting_contracts))
-    cap = max(start, int(max_contracts))
+    cap = int(max_contracts)
+    capped = cap > 0
+    if capped:
+        cap = max(start, cap)
     size = max(start, int(current_size))
     if hit_take_profit:
         return start
     if last_was_loss:
-        return min(size * 2, cap)
-    return min(size, cap)
+        doubled = size * 2
+        return min(doubled, cap) if capped else doubled
+    return min(size, cap) if capped else size
 
 
 def size_after_pnl(

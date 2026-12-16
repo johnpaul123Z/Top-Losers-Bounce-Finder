@@ -23,7 +23,8 @@ class BotConfig:
     # Any winning close stops new entries until the next regular session.
     stop_after_profit: bool = True
     starting_contracts: int = 2
-    max_contracts: int = 20
+    # 0 means a losing exit keeps doubling with no cap.
+    max_contracts: int = 0
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False
     # 09:30–16:00 ET is 8:30 CT open through the RTH close (3:00 CT).
@@ -51,7 +52,10 @@ class BotConfig:
     pnl_reset_at: str = ""
 
     def clamp_qty(self, qty: int) -> int:
-        return max(self.starting_contracts, min(int(qty), self.max_contracts))
+        qty = max(self.starting_contracts, int(qty))
+        if self.max_contracts > 0:
+            qty = min(qty, self.max_contracts)
+        return qty
 
 
 def _coerce(field_type: Any, value: Any) -> Any:
@@ -99,7 +103,9 @@ def load_config(path: str | Path | None = None) -> BotConfig:
         updates[key] = _coerce(allowed[key], value)
     for key, value in updates.items():
         setattr(cfg, key, value)
-    if cfg.max_contracts < cfg.starting_contracts:
+    if cfg.max_contracts < 0:
+        raise ValueError("max_contracts must be 0 (no cap) or >= starting_contracts")
+    if cfg.max_contracts > 0 and cfg.max_contracts < cfg.starting_contracts:
         raise ValueError("max_contracts must be >= starting_contracts")
     if cfg.starting_contracts < 1:
         raise ValueError("starting_contracts must be >= 1")

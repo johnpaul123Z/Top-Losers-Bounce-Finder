@@ -12,8 +12,8 @@ halt_after_take_profit: false
 # Any winning exit, including a small one, ends new trades for that session.
 stop_after_profit: true
 starting_contracts: 2
-# Cap martingale so size cannot unbounded-double: 2 → 4 → 8 → 16 → 20
-max_contracts: 20
+# 0 keeps doubling after a loss: 2 → 4 → 8 → 16 → 32 → ...
+max_contracts: 0
 # New EMA-cross entries allowed all regular session. Losing reverse still doubles.
 first_cross_only: false
 # 8:30 CT open through the RTH close (3:00 CT / 4:00 ET). 3:30 CT is after the bell.

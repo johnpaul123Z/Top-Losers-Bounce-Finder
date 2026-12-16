@@ -32,6 +32,12 @@ def test_small_winner_keeps_size():
     assert next_size(4, last_was_loss=False, hit_take_profit=False) == 4
 
 
+def test_zero_max_keeps_doubling():
+    assert next_size(16, last_was_loss=True, hit_take_profit=False, max_contracts=0) == 32
+    assert next_size(32, last_was_loss=True, hit_take_profit=False, max_contracts=0) == 64
+    assert size_after_pnl(16, -1.0, max_contracts=0) == 32
+
+
 def test_size_after_pnl():
     assert size_after_pnl(1, -50.0) == 2
     assert size_after_pnl(2, 100.0) == 1
