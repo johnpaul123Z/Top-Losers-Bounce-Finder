@@ -6,8 +6,8 @@ ema_exit_length: 5
 supertrend_atr_period: 10
 supertrend_multiplier: 1.0
 take_profit_dollars: 100.0
-# Sell at +$100 and put size back to 2.
-use_take_profit: true
+# No dollar target. Any winning exit, of any amount, ends the day.
+use_take_profit: false
 halt_after_take_profit: false
 # Any winning exit, including a small one, ends new trades for that session.
 stop_after_profit: true

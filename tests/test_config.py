@@ -38,7 +38,7 @@ def test_yaml_defaults_include_otm_puts():
     assert cfg.supertrend_atr_period == 10
     assert cfg.supertrend_multiplier == 1.0
     assert cfg.take_profit_dollars == 100.0
-    assert cfg.use_take_profit is True
+    assert cfg.use_take_profit is False
     assert cfg.halt_after_take_profit is False
     assert cfg.stop_after_profit is True
     assert cfg.starting_contracts == 2

@@ -45,10 +45,9 @@ Underlying: **QQQ**. Bars: **1-minute**, including premarket and overnight so th
 
 1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys a near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down.
 2. **Sell on the 5 EMA.** A 1m close **across the 5 EMA** against the open option sells it, win or loss. If that same bar also closes through the 200 EMA and the exit is a loss, it buys the other side.
-3. **$100 take-profit.** At **+$100**, sell and put size back to **2**.
-4. **Done after a profit.** Any winning exit stops new trades for the rest of that session. The next session starts again at 2 contracts. A losing exit still doubles the next order, with no size cap.
-5. **No overnight holds.** Any open option is sold at **15:59 ET / 2:59 CT**. No new entry on that bar.
-6. **One open options position at a time.** 0DTE skipped after `15:00` ET.
+3. **Done after any profit.** Any winning exit, of any amount, stops new trades for the rest of that session. The next session starts again at 2 contracts. A losing exit still doubles the next order, with no size cap.
+4. **No overnight holds.** Any open option is sold at **15:59 ET / 2:59 CT**. No new entry on that bar.
+5. **One open options position at a time.** 0DTE skipped after `15:00` ET.
 
 ## Optional local React page
 
