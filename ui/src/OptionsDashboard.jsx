@@ -299,7 +299,7 @@ function OptionsDashboard({ embedded = false }) {
             </article>
           </section>
 
-          <section className="grid split">
+          <section className="grid">
             <article className="card">
               <div className="table-head">
                 <h3>Live option positions</h3>
@@ -346,50 +346,6 @@ function OptionsDashboard({ embedded = false }) {
                   </tbody>
                 </table>
               </div>
-            </article>
-
-            <article className="card">
-              <h3>Bot</h3>
-              <ul className="plan-list">
-                <li>
-                  Rule:{" "}
-                  <strong>
-                    Buy a 1m close through the 200 EMA. Sell a 1m close through the 5 EMA.
-                  </strong>
-                </li>
-                <li>
-                  Contracts: {data.bot?.otmSteps ?? 2}-strike OTM (calls and puts)
-                </li>
-                <li>
-                  Entry filter:{" "}
-                  {data.bot?.requireSupertrendAgree
-                    ? "Supertrend must agree with the EMA cross"
-                    : "EMA cross only"}
-                </li>
-                <li>
-                  Done for the day when the day's P/L is positive. Each morning starts at{" "}
-                  {data.bot?.startingContracts ?? 1}. A loss doubles the next buy: 1, 2, 4, 8,
-                  16, then 20.
-                </li>
-                <li>
-                  Status:{" "}
-                  <strong className={halted || data.bot?.doneForDay ? "down" : "up"}>
-                    {halted
-                      ? "Profits secured — not trading"
-                      : data.bot?.doneForDay
-                        ? "Done for the day"
-                        : "Armed"}
-                  </strong>
-                </li>
-                <li>
-                  Tracked position:{" "}
-                  {data.bot?.position
-                    ? `${data.bot.position.qty} ${data.bot.position.optionType} ${data.bot.position.symbol}`
-                    : "flat"}
-                </li>
-                <li>Last bar: {data.bot?.lastBarTs || "—"}</li>
-                <li>Next open: {formatWhen(data.clock?.nextOpen)}</li>
-              </ul>
             </article>
           </section>
 
