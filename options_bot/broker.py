@@ -521,12 +521,15 @@ def clean_isolated_prints(df, *, max_gap: float = 1.5, max_volume: float = 25000
     """
     if df is None or getattr(df, "empty", True) or len(df) < 3:
         return df
+    import numpy as np
+
     out = df.copy()
-    closes = out["close"].to_numpy(dtype=float)
-    opens = out["open"].to_numpy(dtype=float)
-    highs = out["high"].to_numpy(dtype=float)
-    lows = out["low"].to_numpy(dtype=float)
-    vols = out["volume"].to_numpy(dtype=float)
+    # Alpaca's frame can hand back read-only arrays. Copy before editing.
+    closes = np.array(out["close"], dtype=float, copy=True)
+    opens = np.array(out["open"], dtype=float, copy=True)
+    highs = np.array(out["high"], dtype=float, copy=True)
+    lows = np.array(out["low"], dtype=float, copy=True)
+    vols = np.array(out["volume"], dtype=float, copy=True)
     for i in range(len(out)):
         if vols[i] >= max_volume:
             continue
