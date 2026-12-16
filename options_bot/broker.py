@@ -168,7 +168,7 @@ class AlpacaPaperBroker:
         df = merge_session_bars(sip, boats, iex)
         if df.empty:
             raise OptionsApiGap(f"Could not fetch 1-minute bars for {self.cfg.underlying}")
-        return _drop_incomplete_bar(df)
+        return _drop_incomplete_bar(clean_isolated_prints(df))
 
     def _fetch_feed(self, feed, start: datetime, end: datetime):
         import pandas as pd
@@ -509,6 +509,41 @@ def _regular_hours_only(df, cfg: BotConfig):
     mask = [(start <= t < end) for t in times]
     out = df.loc[mask].copy()
     out.index = idx[mask]
+    return out
+
+
+def clean_isolated_prints(df, *, max_gap: float = 1.5, max_volume: float = 25000):
+    """Drop a thin bar's open or wick when it is far from the surrounding closes.
+
+    A premarket minute can print several dollars off QQQ and then close back at
+    the real price. The 200 EMA uses that close, but the chart draws the wick,
+    so one bad print makes the average look detached from the market.
+    """
+    if df is None or getattr(df, "empty", True) or len(df) < 3:
+        return df
+    out = df.copy()
+    closes = out["close"].to_numpy(dtype=float)
+    opens = out["open"].to_numpy(dtype=float)
+    highs = out["high"].to_numpy(dtype=float)
+    lows = out["low"].to_numpy(dtype=float)
+    vols = out["volume"].to_numpy(dtype=float)
+    for i in range(len(out)):
+        if vols[i] >= max_volume:
+            continue
+        prev_c = closes[i - 1] if i else closes[i]
+        next_c = closes[i + 1] if i + 1 < len(out) else closes[i]
+        ref = sorted((prev_c, closes[i], next_c))[1]
+        if abs(opens[i] - ref) > max_gap and abs(opens[i] - closes[i]) > max_gap:
+            opens[i] = closes[i]
+        if lows[i] < ref - max_gap and lows[i] < closes[i] - max_gap:
+            lows[i] = min(opens[i], closes[i])
+        if highs[i] > ref + max_gap and highs[i] > closes[i] + max_gap:
+            highs[i] = max(opens[i], closes[i])
+    out["open"] = opens
+    out["high"] = highs
+    out["low"] = lows
+    out["high"] = out[["high", "open", "close"]].max(axis=1)
+    out["low"] = out[["low", "open", "close"]].min(axis=1)
     return out
 
 

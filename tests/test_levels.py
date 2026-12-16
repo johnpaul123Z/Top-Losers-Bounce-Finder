@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from options_bot.broker import merge_session_bars, minute_history_start
+from options_bot.broker import clean_isolated_prints, merge_session_bars, minute_history_start
 from options_bot.config import BotConfig
 from options_bot.levels import in_entry_window, is_session_flatten, level_exit_reason, premarket_high_low
 from options_bot.strategy import OpenPosition, evaluate
@@ -252,3 +252,26 @@ def test_extended_bars_stay_in_the_series_and_live_minutes_append():
     # The overlapping 14:30 bar keeps the SIP price. IEX only adds newer minutes.
     assert merged.loc[pd.Timestamp("2026-12-16 14:30", tz="UTC"), "close"] == 634.2
     assert merged.loc[pd.Timestamp("2026-12-16 14:50", tz="UTC"), "close"] == 635.5
+
+
+def test_thin_premarket_wick_does_not_survive():
+    idx = pd.to_datetime(
+        ["2026-12-16 13:49", "2026-12-16 13:50", "2026-12-16 13:51"],
+        utc=True,
+    )
+    bars = pd.DataFrame(
+        {
+            "open": [634.84, 626.53, 634.90],
+            "high": [634.95, 634.93, 634.92],
+            "low": [634.76, 626.53, 634.68],
+            "close": [634.85, 634.85, 634.68],
+            "volume": [2352, 1524, 1662],
+        },
+        index=idx,
+    )
+    cleaned = clean_isolated_prints(bars)
+    bar = cleaned.iloc[1]
+    assert bar["close"] == 634.85
+    assert bar["open"] == 634.85
+    assert bar["low"] >= 634.68
+    assert bar["high"] <= 634.93
