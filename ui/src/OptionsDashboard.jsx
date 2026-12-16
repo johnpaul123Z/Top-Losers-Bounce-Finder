@@ -275,7 +275,7 @@ function OptionsDashboard({ embedded = false }) {
           <section className="card">
             <div className="table-head">
               <h3>QQQ 1-minute, 200 EMA, and 5 EMA</h3>
-              <p>From 7:00 AM CT</p>
+              <p>Premarket, overnight, regular hours, and after hours. 200 and 5 EMAs use that full series.</p>
             </div>
             <EmaChart bars={data.bars ?? []} fills={data.dayFills ?? data.recentFills ?? []} />
           </section>

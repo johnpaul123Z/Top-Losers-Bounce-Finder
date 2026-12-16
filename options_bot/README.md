@@ -41,7 +41,7 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 ## Strategy rules (implemented literally)
 
-Underlying: **QQQ**. Bars: **1-minute**, including premarket and overnight so the averages match a continuous chart. **200 EMA** is the buy line. **5 EMA** is the sell line.
+Underlying: **QQQ**. Bars: **1-minute**, including premarket, overnight, and after-hours so the averages match a continuous chart. **200 EMA** is the buy line. **5 EMA** is the sell line.
 
 1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys a near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down.
 2. **Sell on the 5 EMA.** A 1m close **across the 5 EMA** against the open option sells it, win or loss. If that same bar also closes through the 200 EMA and the exit is a loss, it buys the other side.

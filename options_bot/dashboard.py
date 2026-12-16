@@ -191,10 +191,16 @@ _chart_cache: dict[str, Any] = {"at": 0.0, "rows": []}
 
 
 def ema_chart_bars(broker, cfg: BotConfig, *, cache_seconds: float = 20.0) -> list[dict[str, Any]]:
-    """Today's 1-minute bars from 7:00 AM CT, with the 200 EMA from the full series."""
+    """Session 1-minute bars, with the 200 and 5 EMAs from the full series.
+
+    The averages use premarket, regular hours, after-hours, and overnight.
+    The chart starts at the previous 8:00 PM ET so those bars are visible.
+    """
     now = time.time()
     if _chart_cache["rows"] and now - float(_chart_cache["at"]) < cache_seconds:
         return _chart_cache["rows"]
+    from datetime import timedelta
+
     from options_bot.indicators import ema
 
     try:
@@ -206,12 +212,16 @@ def ema_chart_bars(broker, cfg: BotConfig, *, cache_seconds: float = 20.0) -> li
     series = ema(frame["close"], cfg.ema_length)
     fast = ema(frame["close"], cfg.ema_exit_length)
     et = ZoneInfo("America/New_York")
-    today = datetime.now(et).date()
-    start = dtime(8, 0)  # 7:00 AM CT
+    now_et = datetime.now(et)
+    start_stamp = datetime.combine(now_et.date(), dtime(20, 0), et) - timedelta(days=1)
+    if now_et.weekday() == 0:
+        start_stamp -= timedelta(days=2)
+    elif now_et.weekday() == 6:
+        start_stamp -= timedelta(days=1)
     rows: list[dict[str, Any]] = []
     for ts, bar in frame.iterrows():
         stamp = ts.tz_convert(et)
-        if stamp.date() != today or stamp.time() < start:
+        if stamp < start_stamp:
             continue
         value = series.loc[ts]
         fast_value = fast.loc[ts]

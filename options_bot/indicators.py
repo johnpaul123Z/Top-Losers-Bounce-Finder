@@ -106,6 +106,12 @@ def add_indicators(
     atr_period: int = 10,
     multiplier: float = 3.0,
 ) -> pd.DataFrame:
+    """200 EMA, 5 EMA, and Supertrend on every 1-minute close in `bars`.
+
+    Pass the full session — premarket, regular hours, after-hours, and
+    overnight — so the averages match a continuous chart. Do not drop
+    those bars before calling this.
+    """
     out = bars.copy()
     close = out["close"]
     out["ema"] = ema(close, ema_length)
