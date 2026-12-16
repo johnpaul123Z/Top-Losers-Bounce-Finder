@@ -48,7 +48,7 @@ def test_losing_call_flips_to_two_otm_puts():
     )
     assert decision.action == "flip_to_puts"
     assert decision.option_type == "put"
-    assert decision.qty == 2
+    assert decision.qty == 1
     assert "OTM" in decision.reason
 
 

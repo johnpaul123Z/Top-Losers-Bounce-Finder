@@ -1,6 +1,25 @@
 from __future__ import annotations
 
 
+def _build_ladder() -> tuple[int, ...]:
+    """Losing-streak sizes: 1 three times, 2 twice, then three buys at each size through 20."""
+    steps = [1, 1, 1, 2, 2]
+    for size in range(3, 21):
+        steps.extend([size, size, size])
+    return tuple(steps)
+
+
+SIZE_LADDER = _build_ladder()
+
+
+def ladder_size(losses_today: int) -> int:
+    """Contracts for the next trade after this many losing exits today. Stays at 20."""
+    index = max(0, int(losses_today))
+    if index >= len(SIZE_LADDER):
+        return SIZE_LADDER[-1]
+    return SIZE_LADDER[index]
+
+
 def next_size(
     current_size: int,
     *,
@@ -8,25 +27,24 @@ def next_size(
     hit_take_profit: bool,
     starting_contracts: int = 1,
     max_contracts: int = 20,
+    losses_today: int = 0,
 ) -> int:
-    """Size after a closed trade.
+    """Size for the next order after a closed trade.
 
-    - Winning take-profit (+$100) resets to starting_contracts.
-    - A losing exit adds 1 contract. max_contracts of 0 means no cap.
-    - Any other result (small winner, breakeven) keeps current_size.
+    losses_today counts losses already booked before this trade.
+    A loss steps to the next rung. A take-profit or a flat result does not.
     """
-    start = max(1, int(starting_contracts))
-    cap = int(max_contracts)
-    capped = cap > 0
-    if capped:
-        cap = max(start, cap)
-    size = max(start, int(current_size))
+    del current_size, starting_contracts
     if hit_take_profit:
-        return start
-    if last_was_loss:
-        stepped = size + 1
-        return min(stepped, cap) if capped else stepped
-    return min(size, cap) if capped else size
+        size = ladder_size(0)
+    elif last_was_loss:
+        size = ladder_size(losses_today + 1)
+    else:
+        size = ladder_size(losses_today)
+    cap = int(max_contracts)
+    if cap > 0:
+        size = min(size, cap)
+    return size
 
 
 def size_after_pnl(
@@ -36,6 +54,7 @@ def size_after_pnl(
     take_profit_dollars: float = 100.0,
     starting_contracts: int = 1,
     max_contracts: int = 20,
+    losses_today: int = 0,
 ) -> int:
     hit_tp = pnl >= take_profit_dollars
     last_was_loss = pnl < 0
@@ -45,4 +64,5 @@ def size_after_pnl(
         hit_take_profit=hit_tp,
         starting_contracts=starting_contracts,
         max_contracts=max_contracts,
+        losses_today=losses_today,
     )

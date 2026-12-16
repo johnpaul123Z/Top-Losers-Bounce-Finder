@@ -16,6 +16,7 @@ def _now_iso() -> str:
 @dataclass
 class BotState:
     size: int = 1
+    losses_today: int = 0
     last_bar_ts: Optional[str] = None
     position: Optional[dict[str, Any]] = None
     last_trade: Optional[dict[str, Any]] = None
@@ -63,6 +64,7 @@ def load_state(path: str | Path, starting_size: int = 1) -> BotState:
     raw = json.loads(state_path.read_text(encoding="utf-8"))
     return BotState(
         size=int(raw.get("size") or starting_size),
+        losses_today=int(raw.get("losses_today") or 0),
         last_bar_ts=raw.get("last_bar_ts"),
         position=raw.get("position"),
         last_trade=raw.get("last_trade"),

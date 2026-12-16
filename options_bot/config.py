@@ -23,8 +23,8 @@ class BotConfig:
     # Any winning close stops new entries until the next regular session.
     stop_after_profit: bool = True
     starting_contracts: int = 1
-    # 0 means a losing exit adds 1 contract with no cap: 1 → 2 → 3 → 4 → ...
-    max_contracts: int = 0
+    # Losing streak: 1, 1, 1, 2, 2, then three buys at each size through 20.
+    max_contracts: int = 20
     # New EMA-cross entries allowed all regular session. Losing opposite crosses reverse.
     first_cross_only: bool = False
     # 09:30–16:00 ET is 8:30 CT open through the RTH close (3:00 CT).

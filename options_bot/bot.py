@@ -57,6 +57,7 @@ class OptionsBot:
                 log_event(logger, "pnl_reset_flatten_failed", error=str(exc))
         self.state.set_position(None)
         self.state.size = self.cfg.starting_contracts
+        self.state.losses_today = 0
         self.state.profits_secured = False
         self.state.halted_at = None
         self.state.last_trade = None
@@ -80,6 +81,7 @@ class OptionsBot:
             return
         old = self.state.size
         self.state.size = self.cfg.starting_contracts
+        self.state.losses_today = 0
         self.state.size_session_date = session_date
         self.state.profit_stop_date = None
         self.state.day_stop_checked = None
@@ -181,6 +183,7 @@ class OptionsBot:
             session_flatten=flatten,
             premarket_high=pmh,
             premarket_low=pml,
+            losses_today=self.state.losses_today,
         )
         log_event(
             logger,
@@ -250,6 +253,7 @@ class OptionsBot:
         old = self.state.size
         if pnl is None:
             if hit_take_profit:
+                self.state.losses_today = 0
                 self.state.size = self.cfg.starting_contracts
             log_event(
                 logger,
@@ -262,14 +266,19 @@ class OptionsBot:
         forced_tp = bool(self.cfg.use_take_profit) and (
             hit_take_profit or pnl >= self.cfg.take_profit_dollars
         )
+        booked = self.state.losses_today
+        if pnl < 0 and not forced_tp:
+            self.state.losses_today = booked + 1
         new = size_after_pnl(
             old,
             pnl,
             take_profit_dollars=self.cfg.take_profit_dollars,
             starting_contracts=self.cfg.starting_contracts,
             max_contracts=self.cfg.max_contracts,
+            losses_today=booked,
         )
-        if forced_tp:
+        if forced_tp or pnl > 0:
+            self.state.losses_today = 0
             new = self.cfg.starting_contracts
         self.state.size = self.cfg.clamp_qty(new)
         log_event(
@@ -299,6 +308,7 @@ class OptionsBot:
         self.state.profits_secured = False
         self.state.halted_at = None
         self.state.size = self.cfg.starting_contracts
+        self.state.losses_today = 0
         log_event(logger, "resume", reason="halt cleared; entries allowed again")
         self.persist()
 

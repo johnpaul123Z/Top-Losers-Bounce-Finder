@@ -107,7 +107,7 @@ def test_5_ema_cross_with_200_cross_buys_the_other_side():
         cfg=BotConfig(starting_contracts=1),
     )
     assert decision.action == "flip_to_puts"
-    assert decision.qty == 2
+    assert decision.qty == 1
 
 
 def test_supertrend_is_not_an_entry_filter():

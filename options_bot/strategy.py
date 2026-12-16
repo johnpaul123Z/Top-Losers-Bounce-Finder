@@ -77,6 +77,7 @@ def evaluate(
     premarket_high: Optional[float] = None,
     premarket_low: Optional[float] = None,
     done_for_day: bool = False,
+    losses_today: int = 0,
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
@@ -173,6 +174,7 @@ def evaluate(
             pnl=pnl,
             cfg=cfg,
             signals=signals,
+            losses_today=losses_today,
         )
         if fast_exit is not None:
             return fast_exit
@@ -258,6 +260,7 @@ def _fast_ema_exit(
     pnl: Optional[float],
     cfg: BotConfig,
     signals: dict[str, Any],
+    losses_today: int = 0,
 ) -> Optional[Decision]:
     """Sell when the close crosses the 5 EMA against the option.
 
@@ -271,6 +274,7 @@ def _fast_ema_exit(
                 take_profit_dollars=cfg.take_profit_dollars,
                 starting_contracts=cfg.starting_contracts,
                 max_contracts=cfg.max_contracts,
+                losses_today=losses_today,
             )
             return Decision(
                 action="flip_to_puts",
@@ -298,6 +302,7 @@ def _fast_ema_exit(
                 take_profit_dollars=cfg.take_profit_dollars,
                 starting_contracts=cfg.starting_contracts,
                 max_contracts=cfg.max_contracts,
+                losses_today=losses_today,
             )
             return Decision(
                 action="flip_to_calls",
