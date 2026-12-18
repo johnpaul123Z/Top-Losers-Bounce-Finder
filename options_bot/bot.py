@@ -116,6 +116,7 @@ class OptionsBot:
         )
         last = frame.iloc[-1]
         prev = frame.iloc[-2]
+        prev2 = frame.iloc[-3] if len(frame) >= 3 else None
         bar_ts = str(frame.index[-1])
         just_entered = self.state.last_bar_ts == bar_ts and bool((self.state.last_trade or {}).get("entered_this_bar"))
         position = self.state.open_position()
@@ -171,6 +172,12 @@ class OptionsBot:
             ema_fast=_opt_float(last.get("ema_fast")),
             low=float(last["low"]),
             high=float(last["high"]),
+            open=_opt_float(last.get("open")),
+            prev_open=_opt_float(prev.get("open")),
+            prev_high=_opt_float(prev.get("high")),
+            prev_low=_opt_float(prev.get("low")),
+            prev2_close=_opt_float(prev2.get("close")) if prev2 is not None else None,
+            prev2_ema=_opt_float(prev2.get("ema")) if prev2 is not None else None,
             st_direction=_opt_float(last.get("direction")),
             prev_st_direction=_opt_float(prev.get("direction")),
             st_lower=_opt_float(last.get("lower")),

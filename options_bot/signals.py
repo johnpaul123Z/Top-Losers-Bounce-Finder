@@ -42,6 +42,62 @@ def ema_cross_side(
     return None
 
 
+def next_open_ema_entry(
+    *,
+    setup_open: float,
+    setup_high: float,
+    setup_low: float,
+    setup_close: float,
+    setup_ema: float,
+    confirm_open: float,
+    prior_close: Optional[float] = None,
+    prior_ema: Optional[float] = None,
+) -> Optional[tuple[str, str]]:
+    """Buy after a 200 EMA bounce, rejection, or breakthrough if the next open confirms.
+
+    The setup bar is the completed candle that tagged or crossed the EMA. The
+    confirmation is the following candle's open versus that setup EMA — the line
+    that was live when the next candle opened.
+
+    Returns ("call"|"put", reason) or None.
+    """
+    try:
+        so, sh, sl, sc = float(setup_open), float(setup_high), float(setup_low), float(setup_close)
+        se, co = float(setup_ema), float(confirm_open)
+    except (TypeError, ValueError):
+        return None
+    if any(v != v for v in (so, sh, sl, sc, se, co)):  # NaN
+        return None
+
+    opened_above = co > se
+    opened_below = co < se
+
+    # Breakthrough: setup close crossed the EMA. Next open must stay on that side.
+    cross = None
+    if prior_close is not None and prior_ema is not None:
+        cross = ema_cross_side(prior_close, prior_ema, sc, se)
+    elif so <= se and sc > se:
+        cross = "above"
+    elif so >= se and sc < se:
+        cross = "below"
+    if cross == "above" and opened_above:
+        return ("call", "200 EMA breakthrough up; next candle opened above")
+    if cross == "below" and opened_below:
+        return ("put", "200 EMA breakthrough down; next candle opened below")
+    if cross is not None:
+        return None
+
+    # Bounce: came from above, tagged the EMA, closed back above. Next open above.
+    if so >= se and sl <= se and sc > se and opened_above:
+        return ("call", "200 EMA bounce; next candle opened above")
+
+    # Rejection: came from below, tagged the EMA, closed back below. Next open below.
+    if so <= se and sh >= se and sc < se and opened_below:
+        return ("put", "200 EMA rejection; next candle opened below")
+
+    return None
+
+
 def _et_date(ts) -> Optional[date]:
     import pandas as pd
 

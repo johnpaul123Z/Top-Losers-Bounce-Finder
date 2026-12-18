@@ -52,6 +52,32 @@ def test_losing_call_flips_to_two_otm_puts():
     assert "OTM" in decision.reason
 
 
+def test_losing_flip_grows_past_the_old_17_cap():
+    cfg = BotConfig(starting_contracts=1, max_contracts=0)
+    pos = OpenPosition(option_type="call", qty=15, entry_price=2.00, symbol="QQQcall")
+    decision = evaluate(
+        prev_close=101.0,
+        close=99.0,
+        prev_ema=100.0,
+        ema=100.0,
+        low=98.8,
+        high=101.0,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=pos,
+        mark=1.40,
+        size=15,
+        cfg=cfg,
+        prev_ema_fast=100.4,
+        ema_fast=99.2,
+        losses_today=8,
+    )
+    assert decision.action == "flip_to_puts"
+    assert decision.qty == 19
+
+
 def test_200_cross_alone_does_not_sell_an_open_call():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = evaluate(

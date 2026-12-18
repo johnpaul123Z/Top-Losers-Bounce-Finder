@@ -167,10 +167,11 @@ def test_winning_flip_does_not_open_the_other_side(tmp_path: Path):
 
 
 def _max_size_cfg(tmp_path: Path, **overrides) -> BotConfig:
+    settings = {"max_contracts": 17, **overrides}
     return BotConfig(
         state_path=str(tmp_path / "state.json"),
         log_path=str(tmp_path / "bot.log"),
-        **overrides,
+        **settings,
     )
 
 
@@ -204,6 +205,25 @@ def test_losing_flip_at_max_size_does_not_open_the_other_side(tmp_path: Path):
     assert bot.state.loss_stop_date == "2026-12-16"
     assert bot.state.open_position() is None
     assert bot.broker.buys == 0
+
+
+def test_losing_flip_with_no_cap_opens_the_grown_other_side(tmp_path: Path):
+    bot = OptionsBot(_max_size_cfg(tmp_path, max_contracts=0), skip_broker=True, dry_run=True)
+    bot.broker = _FillBroker(1.5)
+    bot.state.size = 15
+    bot.state.losses_today = 8
+    bot.state.set_position(OpenPosition(option_type="call", qty=15, entry_price=2.0, symbol="QQQcall"))
+    bot.execute(
+        Decision(action="flip_to_puts", reason="both crosses", qty=19, option_type="put"),
+        bar_ts="2026-12-16 16:40:00+00:00",
+    )
+    assert bot.state.loss_stop_date is None
+    opened = bot.state.open_position()
+    assert opened is not None
+    assert opened.option_type == "put"
+    assert opened.qty == 19
+    assert bot.state.size == 19
+    assert bot.broker.buys == 1
 
 
 def test_losing_exit_below_max_size_keeps_trading(tmp_path: Path):

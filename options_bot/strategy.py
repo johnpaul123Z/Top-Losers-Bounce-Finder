@@ -5,7 +5,7 @@ from typing import Any, Optional
 
 from options_bot.config import BotConfig
 from options_bot.levels import level_exit_reason
-from options_bot.signals import ema_cross_side
+from options_bot.signals import ema_cross_side, next_open_ema_entry
 from options_bot.sizing import size_after_pnl
 
 
@@ -61,6 +61,12 @@ def evaluate(
     ema_fast: Optional[float] = None,
     low: float,
     high: float,
+    open: Optional[float] = None,
+    prev_open: Optional[float] = None,
+    prev_high: Optional[float] = None,
+    prev_low: Optional[float] = None,
+    prev2_close: Optional[float] = None,
+    prev2_ema: Optional[float] = None,
     st_direction: Optional[float],
     prev_st_direction: Optional[float],
     st_lower: Optional[float],
@@ -81,9 +87,11 @@ def evaluate(
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Buy when the 1m close crosses the 200 EMA. Sell when it crosses the 5 EMA
-    against the open option. A same-bar 200 cross the other way buys that side.
-    Flatten at the session close. Supertrend does not open or close a trade.
+    Buy when the 1m close crosses the 200 EMA, or when the prior bar bounced,
+    rejected, or broke through the 200 EMA and this bar opened on that side.
+    Sell when it crosses the 5 EMA against the open option. A same-bar 200
+    cross the other way buys that side. Flatten at the session close.
+    Supertrend does not open or close a trade.
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     fast_cross = (
@@ -99,7 +107,9 @@ def evaluate(
 
     signals: dict[str, Any] = {
         "ema_cross": cross,
+        "ema_open_confirm": None,
         "ema_fast_cross": fast_cross,
+        "open": open,
         "close": close,
         "ema": ema,
         "ema_fast": ema_fast,
@@ -249,7 +259,59 @@ def evaluate(
             signals=signals,
         )
 
-    return Decision(action="hold", reason="flat; waiting for EMA cross in the opening window", signals=signals)
+    confirm = None
+    if (
+        open is not None
+        and prev_open is not None
+        and prev_high is not None
+        and prev_low is not None
+    ):
+        confirm = next_open_ema_entry(
+            setup_open=prev_open,
+            setup_high=prev_high,
+            setup_low=prev_low,
+            setup_close=prev_close,
+            setup_ema=prev_ema,
+            confirm_open=open,
+            prior_close=prev2_close,
+            prior_ema=prev2_ema,
+        )
+    if confirm is not None:
+        side, why = confirm
+        signals["ema_open_confirm"] = side
+        if side == "call":
+            if cfg.require_supertrend_agree_on_entry and not st_bullish:
+                return Decision(
+                    action="hold",
+                    reason=f"{why}, but Supertrend is not bullish (entry agreement required)",
+                    signals=signals,
+                )
+            return Decision(
+                action="enter_call",
+                reason=f"open window: {why}",
+                qty=size,
+                option_type="call",
+                signals=signals,
+            )
+        if cfg.require_supertrend_agree_on_entry and not st_bearish:
+            return Decision(
+                action="hold",
+                reason=f"{why}, but Supertrend is not bearish (entry agreement required)",
+                signals=signals,
+            )
+        return Decision(
+            action="enter_put",
+            reason=f"open window: {why}",
+            qty=size,
+            option_type="put",
+            signals=signals,
+        )
+
+    return Decision(
+        action="hold",
+        reason="flat; waiting for 200 EMA cross, bounce, rejection, or breakthrough",
+        signals=signals,
+    )
 
 
 def _fast_ema_exit(

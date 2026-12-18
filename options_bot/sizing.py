@@ -1,34 +1,52 @@
 from __future__ import annotations
 
+import math
 from functools import lru_cache
 
-DEFAULT_MAX_CONTRACTS = 17
+# 0 means a losing reverse keeps growing. A positive cap stops at that size.
+DEFAULT_MAX_CONTRACTS = 0
+# After a losing exit, the next whole-contract size is the ceiling of size × 1.25.
+SIZE_GROWTH = 1.25
+
+
+def grow_size(size: int, growth: float = SIZE_GROWTH) -> int:
+    """Whole contracts after one losing exit."""
+    size = max(1, int(size))
+    if float(growth) == SIZE_GROWTH:
+        grown = (size * 5 + 3) // 4
+    else:
+        grown = math.ceil(size * float(growth) - 1e-12)
+    return max(size + 1, grown)
 
 
 @lru_cache(maxsize=None)
 def build_ladder(cap: int) -> tuple[int, ...]:
-    """Losing-streak sizes: 1, 2, 4, 8, 16, then the cap for every further loss."""
+    """Losing-streak sizes: 1, 2, 3, 4, 5, 7, ... then the cap for every further loss."""
     cap = max(1, int(cap))
     steps: list[int] = []
     size = 1
     while size < cap:
         steps.append(size)
-        size *= 2
+        size = grow_size(size)
     steps.append(cap)
     return tuple(steps)
 
 
-SIZE_LADDER = build_ladder(DEFAULT_MAX_CONTRACTS)
-
-
 def ladder_size(losses_today: int, max_contracts: int = DEFAULT_MAX_CONTRACTS) -> int:
-    """Contracts for the next trade after this many losing exits today. Stays at the cap."""
-    cap = int(max_contracts) if int(max_contracts) > 0 else DEFAULT_MAX_CONTRACTS
-    ladder = build_ladder(cap)
-    index = max(0, int(losses_today))
-    if index >= len(ladder):
-        return ladder[-1]
-    return ladder[index]
+    """Contracts for the next trade after this many losing exits today.
+
+    With no cap, each loss grows the size by 1.25x, rounded up to a whole
+    contract: 1, 2, 3, 4, 5, 7, 9, 12, 15, 19, ...
+    """
+    size = 1
+    cap = int(max_contracts)
+    for _ in range(max(0, int(losses_today))):
+        if cap > 0 and size >= cap:
+            return cap
+        size = grow_size(size)
+    if cap > 0:
+        return min(size, cap)
+    return size
 
 
 def next_size(
