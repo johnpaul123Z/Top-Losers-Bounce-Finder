@@ -131,13 +131,6 @@ function App() {
     () => buildRealizedPnlSeries(trades?.allOrders ?? [], trades?.summary?.totalPnl ?? 0),
     [trades?.allOrders, trades?.summary?.totalPnl],
   );
-  const winRate = useMemo(() => {
-    const wins = Number(trades?.summary?.wins ?? 0);
-    const losses = Number(trades?.summary?.losses ?? 0);
-    const total = wins + losses;
-    return total > 0 ? (wins / total) * 100 : null;
-  }, [trades?.summary?.wins, trades?.summary?.losses]);
-
   const chart = useMemo(() => {
     const width = 520;
     const height = 180;
@@ -256,12 +249,6 @@ function App() {
                 <p>Total P/L</p>
                 <h2 className={(trades?.summary?.totalPnl ?? 0) >= 0 ? "up" : "down"}>
                   ${Number(trades?.summary?.totalPnl ?? 0).toFixed(2)}
-                </h2>
-              </article>
-              <article className="card stat">
-                <p>Win Rate</p>
-                <h2 className={winRate === null ? "" : winRate >= 50 ? "up" : "down"}>
-                  {winRate === null ? "N/A" : pct(winRate, 1)}
                 </h2>
               </article>
             </section>
