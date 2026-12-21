@@ -136,7 +136,7 @@
 }
 
 .pnl-stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .split {
@@ -194,16 +194,62 @@ ul {
   overflow: hidden;
 }
 
+.chart-zoom-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.chart-zoom-bar .chart-caption {
+  margin-top: 0;
+}
+
+.chart-zoom-controls {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.chart-zoom-controls button {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.chart-zoom-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .pnl-chart {
   width: 100%;
   height: 180px;
   display: block;
+  touch-action: none;
+  cursor: default;
+}
+
+.pnl-chart.is-zoomed {
+  cursor: grab;
+}
+
+.pnl-chart.is-dragging {
+  cursor: grabbing;
 }
 
 .chart-zero {
   stroke: rgba(148, 163, 184, 0.35);
   stroke-width: 1;
   stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
 }
 
 .chart-line {
@@ -212,6 +258,7 @@ ul {
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .chart-dot {

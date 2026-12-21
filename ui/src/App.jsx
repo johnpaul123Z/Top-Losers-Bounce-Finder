@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import OptionsDashboard from "./OptionsDashboard.jsx";
 
@@ -6,6 +6,33 @@ const pct = (value, digits = 1) => `${Number(value).toFixed(digits)}%`;
 const money = (value) => `$${Number(value ?? 0).toFixed(2)}`;
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 const DASHBOARD_TOKEN = import.meta.env.VITE_DASHBOARD_TOKEN ?? "";
+const OCC_OPTION_RE = /^[A-Z]{1,6}\d{6}[CP]\d{8}$/;
+
+const isOptionSymbol = (symbol) =>
+  OCC_OPTION_RE.test(String(symbol ?? "").replace(/\s+/g, "").toUpperCase());
+
+const isStockSymbol = (symbol) => Boolean(symbol) && !isOptionSymbol(symbol);
+
+const formatWhen = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return `${d.toLocaleString("en-US", {
+    timeZone: "America/Chicago",
+    month: "numeric",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  })} CT`;
+};
+
+const positionSide = (side) =>
+  String(side ?? "")
+    .toLowerCase()
+    .replace("positionside.", "") || "-";
 
 const buildHeaders = () => {
   const headers = {};
@@ -72,6 +99,283 @@ const buildRealizedPnlSeries = (orders, fallbackTotalPnl = 0) => {
   return points;
 };
 
+const buildClosedStockTrades = (orders) => {
+  const filled = (orders ?? [])
+    .filter((o) => String(o.status ?? "").toLowerCase().includes("filled"))
+    .filter((o) => Number(o.filledQty ?? o.qty ?? 0) > 0)
+    .filter((o) => isStockSymbol(o.symbol))
+    .sort((a, b) => {
+      const at = new Date(a.filledAt || a.submittedAt || 0).getTime();
+      const bt = new Date(b.filledAt || b.submittedAt || 0).getTime();
+      return at - bt;
+    });
+
+  const lotsBySymbol = new Map();
+  const closed = [];
+
+  for (const o of filled) {
+    const symbol = String(o.symbol ?? "");
+    const side = String(o.side ?? "").toLowerCase();
+    const qty = Number(o.filledQty ?? o.qty ?? 0);
+    const price = Number(o.filledAvgPrice ?? 0);
+    if (!symbol || qty <= 0 || price <= 0) continue;
+
+    if (side.includes("buy")) {
+      const lots = lotsBySymbol.get(symbol) ?? [];
+      lots.push({ qty, price, filledAt: o.filledAt || o.submittedAt || null });
+      lotsBySymbol.set(symbol, lots);
+      continue;
+    }
+
+    if (!side.includes("sell")) continue;
+
+    let remaining = qty;
+    let tradePnl = 0;
+    let matchedQty = 0;
+    let cost = 0;
+    let boughtAt = null;
+    const lots = lotsBySymbol.get(symbol) ?? [];
+    while (remaining > 1e-9 && lots.length > 0) {
+      const lot = lots[0];
+      const matched = Math.min(remaining, lot.qty);
+      tradePnl += (price - lot.price) * matched;
+      cost += lot.price * matched;
+      matchedQty += matched;
+      if (!boughtAt) boughtAt = lot.filledAt;
+      lot.qty -= matched;
+      remaining -= matched;
+      if (lot.qty <= 1e-9) lots.shift();
+    }
+    lotsBySymbol.set(symbol, lots);
+    if (matchedQty <= 1e-9) continue;
+
+    const pnl = Number(tradePnl.toFixed(2));
+    closed.push({
+      id: o.id || `${symbol}-${o.filledAt || closed.length}`,
+      symbol,
+      qty: matchedQty,
+      entry: cost / matchedQty,
+      exit: price,
+      boughtAt,
+      soldAt: o.filledAt || o.submittedAt || null,
+      pnl,
+      result: pnl > 0 ? "win" : pnl < 0 ? "loss" : "flat",
+    });
+  }
+
+  return closed.sort((a, b) => {
+    const at = new Date(a.soldAt || 0).getTime();
+    const bt = new Date(b.soldAt || 0).getTime();
+    return bt - at;
+  });
+};
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const MAX_CHART_ZOOM = 8;
+
+const fullChartView = (chart) => ({
+  x: 0,
+  y: 0,
+  w: chart.width,
+  h: chart.height,
+});
+
+function PnlTrendChart({ chart }) {
+  const svgRef = useRef(null);
+  const chartRef = useRef(chart);
+  const viewRef = useRef(fullChartView(chart));
+  const dragRef = useRef(null);
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
+  const [view, setView] = useState(() => fullChartView(chart));
+  const [dragging, setDragging] = useState(false);
+
+  const setChartView = (next) => {
+    viewRef.current = next;
+    setView(next);
+  };
+
+  useEffect(() => {
+    chartRef.current = chart;
+  }, [chart]);
+
+  const zoomAt = (nextScale, originX, originY) => {
+    const prev = viewRef.current;
+    const scale = clamp(nextScale, 1, MAX_CHART_ZOOM);
+    const w = chart.width / scale;
+    const h = chart.height / scale;
+    const relX = prev.w === 0 ? 0.5 : (originX - prev.x) / prev.w;
+    const relY = prev.h === 0 ? 0.5 : (originY - prev.y) / prev.h;
+    const x = clamp(originX - relX * w, 0, chart.width - w);
+    const y = clamp(originY - relY * h, 0, chart.height - h);
+    setChartView({ x, y, w, h });
+  };
+
+  const clientToSvg = (clientX, clientY) => {
+    const svg = svgRef.current;
+    const current = viewRef.current;
+    if (!svg) return { x: current.x + current.w / 2, y: current.y + current.h / 2 };
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: current.x + ((clientX - rect.left) / Math.max(rect.width, 1)) * current.w,
+      y: current.y + ((clientY - rect.top) / Math.max(rect.height, 1)) * current.h,
+    };
+  };
+
+  const scale = chart.width / view.w;
+  const zoomed = scale > 1.01;
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const onWheel = (event) => {
+      event.preventDefault();
+      const currentChart = chartRef.current;
+      const prev = viewRef.current;
+      const pointer = clientToSvg(event.clientX, event.clientY);
+      const origin =
+        Math.abs(pointer.y - currentChart.lastY) > prev.h * 0.22
+          ? { x: currentChart.lastX, y: currentChart.lastY }
+          : pointer;
+      const current = currentChart.width / prev.w;
+      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
+      const nextScale = clamp(current * factor, 1, MAX_CHART_ZOOM);
+      const w = currentChart.width / nextScale;
+      const h = currentChart.height / nextScale;
+      const relX = prev.w === 0 ? 0.5 : (origin.x - prev.x) / prev.w;
+      const relY = prev.h === 0 ? 0.5 : (origin.y - prev.y) / prev.h;
+      setChartView({
+        x: clamp(origin.x - relX * w, 0, currentChart.width - w),
+        y: clamp(origin.y - relY * h, 0, currentChart.height - h),
+        w,
+        h,
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const onPointerDown = (event) => {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointersRef.current.size === 2) {
+      const points = [...pointersRef.current.values()];
+      const dx = points[0].x - points[1].x;
+      const dy = points[0].y - points[1].y;
+      pinchRef.current = {
+        distance: Math.hypot(dx, dy),
+        scale: chart.width / viewRef.current.w,
+      };
+      dragRef.current = null;
+      setDragging(false);
+      return;
+    }
+    if (chart.width / viewRef.current.w > 1.01) {
+      dragRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        view: { ...viewRef.current },
+      };
+      setDragging(true);
+    }
+  };
+
+  const onPointerMove = (event) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const points = [...pointersRef.current.values()];
+      const dx = points[0].x - points[1].x;
+      const dy = points[0].y - points[1].y;
+      const distance = Math.hypot(dx, dy);
+      if (pinchRef.current.distance > 0) {
+        const midX = (points[0].x + points[1].x) / 2;
+        const midY = (points[0].y + points[1].y) / 2;
+        const pointer = clientToSvg(midX, midY);
+        const origin =
+          Math.abs(pointer.y - chart.lastY) > viewRef.current.h * 0.22
+            ? { x: chart.lastX, y: chart.lastY }
+            : pointer;
+        zoomAt(pinchRef.current.scale * (distance / pinchRef.current.distance), origin.x, origin.y);
+      }
+      return;
+    }
+
+    const drag = dragRef.current;
+    const svg = svgRef.current;
+    if (!drag || !svg) return;
+    const rect = svg.getBoundingClientRect();
+    const dx = ((event.clientX - drag.x) / Math.max(rect.width, 1)) * drag.view.w;
+    const dy = ((event.clientY - drag.y) / Math.max(rect.height, 1)) * drag.view.h;
+    setChartView({
+      x: clamp(drag.view.x - dx, 0, chart.width - drag.view.w),
+      y: clamp(drag.view.y - dy, 0, chart.height - drag.view.h),
+      w: drag.view.w,
+      h: drag.view.h,
+    });
+  };
+
+  const endPointer = (event) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (pointersRef.current.size === 0) {
+      dragRef.current = null;
+      setDragging(false);
+    }
+  };
+
+  const zoomBy = (factor) => {
+    const current = viewRef.current;
+    zoomAt((chart.width / current.w) * factor, chart.lastX, chart.lastY);
+  };
+
+  return (
+    <>
+      <div className="chart-zoom-bar">
+        <p className="chart-caption">Wheel or pinch to zoom. Drag to pan. Double-click resets.</p>
+        <div className="chart-zoom-controls">
+          <button type="button" onClick={() => zoomBy(1 / 1.4)} disabled={!zoomed}>
+            Zoom out
+          </button>
+          <button type="button" onClick={() => zoomBy(1.4)} disabled={scale >= MAX_CHART_ZOOM - 0.01}>
+            Zoom in
+          </button>
+          <button type="button" onClick={() => setChartView(fullChartView(chart))} disabled={!zoomed}>
+            Reset
+          </button>
+        </div>
+      </div>
+      <div className="chart-wrap">
+        <svg
+          ref={svgRef}
+          viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+          className={`pnl-chart${dragging ? " is-dragging" : ""}${zoomed ? " is-zoomed" : ""}`}
+          role="img"
+          aria-label="Realized P/L trend chart"
+          data-zoomed={zoomed ? "true" : "false"}
+          data-zoom={scale.toFixed(2)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endPointer}
+          onPointerCancel={endPointer}
+          onDoubleClick={() => setChartView(fullChartView(chart))}
+        >
+          <line
+            x1="0"
+            x2={chart.width}
+            y1={chart.zeroY}
+            y2={chart.zeroY}
+            className="chart-zero"
+          />
+          <path d={chart.path} className="chart-line" />
+          <circle cx={chart.lastX} cy={chart.lastY} r="4" className="chart-dot" />
+        </svg>
+      </div>
+    </>
+  );
+}
+
 function App() {
   const [tab, setTab] = useState(() =>
     typeof window !== "undefined" && window.location.hash === "#options"
@@ -127,17 +431,22 @@ function App() {
   }, []);
 
   const topFive = useMemo(() => data?.candidates?.slice(0, 5) ?? [], [data]);
+  const closedStockTrades = useMemo(
+    () => buildClosedStockTrades(trades?.allOrders ?? []),
+    [trades?.allOrders],
+  );
+  const stockOpenPositions = useMemo(
+    () => (trades?.openPositions ?? []).filter((p) => isStockSymbol(p.symbol)),
+    [trades?.openPositions],
+  );
+  const stockRealizedPnl = useMemo(
+    () => closedStockTrades.reduce((sum, trade) => sum + Number(trade.pnl ?? 0), 0),
+    [closedStockTrades],
+  );
   const pnlSeries = useMemo(
     () => buildRealizedPnlSeries(trades?.allOrders ?? [], trades?.summary?.totalPnl ?? 0),
     [trades?.allOrders, trades?.summary?.totalPnl],
   );
-  const winRate = useMemo(() => {
-    const wins = Number(trades?.summary?.wins ?? 0);
-    const losses = Number(trades?.summary?.losses ?? 0);
-    const total = wins + losses;
-    return total > 0 ? (wins / total) * 100 : null;
-  }, [trades?.summary?.wins, trades?.summary?.losses]);
-
   const chart = useMemo(() => {
     const width = 520;
     const height = 180;
@@ -258,12 +567,6 @@ function App() {
                   ${Number(trades?.summary?.totalPnl ?? 0).toFixed(2)}
                 </h2>
               </article>
-              <article className="card stat">
-                <p>Win Rate</p>
-                <h2 className={winRate === null ? "" : winRate >= 50 ? "up" : "down"}>
-                  {winRate === null ? "N/A" : pct(winRate, 1)}
-                </h2>
-              </article>
             </section>
 
             <section className="grid split">
@@ -277,19 +580,7 @@ function App() {
                     </span>
                   </p>
                 </div>
-                <div className="chart-wrap">
-                  <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="pnl-chart" role="img">
-                    <line
-                      x1="0"
-                      x2={chart.width}
-                      y1={chart.zeroY}
-                      y2={chart.zeroY}
-                      className="chart-zero"
-                    />
-                    <path d={chart.path} className="chart-line" />
-                    <circle cx={chart.lastX} cy={chart.lastY} r="4" className="chart-dot" />
-                  </svg>
-                </div>
+                <PnlTrendChart chart={chart} />
                 <p className="chart-caption">Last update point: {chart.lastLabel}</p>
               </article>
 
@@ -390,50 +681,101 @@ function App() {
               </div>
             </section>
 
-            <section className="grid split">
-              <article className="card">
-                <div className="table-head">
-                  <h3>Open Positions</h3>
-                  <p>{trades?.summary?.openPositions ?? 0} active</p>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
+            <section className="card">
+              <div className="table-head">
+                <h3>Stock Trades</h3>
+                <p>
+                  Stock realized P/L:{" "}
+                  <span className={stockRealizedPnl >= 0 ? "up" : "down"}>
+                    {money(stockRealizedPnl)}
+                  </span>
+                  {" · "}
+                  {closedStockTrades.length} closed
+                </p>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Qty</th>
+                      <th>Entry</th>
+                      <th>Exit</th>
+                      <th>Bought (CT)</th>
+                      <th>Sold (CT)</th>
+                      <th>P/L</th>
+                      <th>Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {closedStockTrades.length === 0 && (
                       <tr>
-                        <th>Symbol</th>
-                        <th>Side</th>
-                        <th>Qty</th>
-                        <th>Avg Entry</th>
-                        <th>Current</th>
-                        <th>Market Value</th>
-                        <th>Cost Basis</th>
-                        <th>Unrealized P/L</th>
+                        <td colSpan={8}>No closed stock trades.</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {(trades?.openPositions ?? []).length === 0 && (
-                        <tr>
-                          <td colSpan={8}>No open positions.</td>
-                        </tr>
-                      )}
-                      {(trades?.openPositions ?? []).map((p) => (
-                        <tr key={p.symbol}>
-                          <td>{p.symbol}</td>
-                          <td className={p.side === "long" ? "up" : "down"}>{p.side || "-"}</td>
-                          <td>{Number(p.qty).toFixed(0)}</td>
-                          <td>{money(p.avgEntryPrice)}</td>
-                          <td>{money(p.currentPrice)}</td>
-                          <td>{money(p.marketValue)}</td>
-                          <td>{money(p.costBasis)}</td>
-                          <td className={p.unrealizedPnl >= 0 ? "up" : "down"}>
-                            {money(p.unrealizedPnl)} ({pct(p.unrealizedPnlPct, 2)})
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </article>
+                    )}
+                    {closedStockTrades.map((trade) => (
+                      <tr key={trade.id}>
+                        <td>{trade.symbol}</td>
+                        <td>{Number(trade.qty).toFixed(0)}</td>
+                        <td>{money(trade.entry)}</td>
+                        <td>{money(trade.exit)}</td>
+                        <td>{formatWhen(trade.boughtAt)}</td>
+                        <td>{formatWhen(trade.soldAt)}</td>
+                        <td className={trade.pnl >= 0 ? "up" : "down"}>{money(trade.pnl)}</td>
+                        <td className={trade.result === "win" ? "up" : trade.result === "loss" ? "down" : ""}>
+                          {trade.result}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="card">
+              <div className="table-head">
+                <h3>Open Positions</h3>
+                <p>{stockOpenPositions.length} active</p>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Side</th>
+                      <th>Qty</th>
+                      <th>Avg Entry</th>
+                      <th>Current</th>
+                      <th>Market Value</th>
+                      <th>Cost Basis</th>
+                      <th>Unrealized P/L</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stockOpenPositions.length === 0 && (
+                      <tr>
+                        <td colSpan={8}>No open stock positions.</td>
+                      </tr>
+                    )}
+                    {stockOpenPositions.map((p) => (
+                      <tr key={p.symbol}>
+                        <td>{p.symbol}</td>
+                        <td className={positionSide(p.side) === "long" ? "up" : "down"}>
+                          {positionSide(p.side)}
+                        </td>
+                        <td>{Number(p.qty).toFixed(0)}</td>
+                        <td>{money(p.avgEntryPrice)}</td>
+                        <td>{money(p.currentPrice)}</td>
+                        <td>{money(p.marketValue)}</td>
+                        <td>{money(p.costBasis)}</td>
+                        <td className={p.unrealizedPnl >= 0 ? "up" : "down"}>
+                          {money(p.unrealizedPnl)} ({pct(p.unrealizedPnlPct, 2)})
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
 
           </>
