@@ -6,6 +6,23 @@ const pct = (value, digits = 1) => `${Number(value).toFixed(digits)}%`;
 const money = (value) => `$${Number(value ?? 0).toFixed(2)}`;
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 const DASHBOARD_TOKEN = import.meta.env.VITE_DASHBOARD_TOKEN ?? "";
+const OCC_OPTION_RE = /^[A-Z]{1,6}\d{6}[CP]\d{8}$/;
+
+const isOptionSymbol = (symbol) =>
+  OCC_OPTION_RE.test(String(symbol ?? "").replace(/\s+/g, "").toUpperCase());
+
+const isStockSymbol = (symbol) => Boolean(symbol) && !isOptionSymbol(symbol);
+
+const formatWhen = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString();
+};
+
+const positionSide = (side) =>
+  String(side ?? "")
+    .toLowerCase()
+    .replace("positionside.", "") || "-";
 
 const buildHeaders = () => {
   const headers = {};
@@ -72,6 +89,77 @@ const buildRealizedPnlSeries = (orders, fallbackTotalPnl = 0) => {
   return points;
 };
 
+const buildClosedStockTrades = (orders) => {
+  const filled = (orders ?? [])
+    .filter((o) => String(o.status ?? "").toLowerCase().includes("filled"))
+    .filter((o) => Number(o.filledQty ?? o.qty ?? 0) > 0)
+    .filter((o) => isStockSymbol(o.symbol))
+    .sort((a, b) => {
+      const at = new Date(a.filledAt || a.submittedAt || 0).getTime();
+      const bt = new Date(b.filledAt || b.submittedAt || 0).getTime();
+      return at - bt;
+    });
+
+  const lotsBySymbol = new Map();
+  const closed = [];
+
+  for (const o of filled) {
+    const symbol = String(o.symbol ?? "");
+    const side = String(o.side ?? "").toLowerCase();
+    const qty = Number(o.filledQty ?? o.qty ?? 0);
+    const price = Number(o.filledAvgPrice ?? 0);
+    if (!symbol || qty <= 0 || price <= 0) continue;
+
+    if (side.includes("buy")) {
+      const lots = lotsBySymbol.get(symbol) ?? [];
+      lots.push({ qty, price, filledAt: o.filledAt || o.submittedAt || null });
+      lotsBySymbol.set(symbol, lots);
+      continue;
+    }
+
+    if (!side.includes("sell")) continue;
+
+    let remaining = qty;
+    let tradePnl = 0;
+    let matchedQty = 0;
+    let cost = 0;
+    let boughtAt = null;
+    const lots = lotsBySymbol.get(symbol) ?? [];
+    while (remaining > 1e-9 && lots.length > 0) {
+      const lot = lots[0];
+      const matched = Math.min(remaining, lot.qty);
+      tradePnl += (price - lot.price) * matched;
+      cost += lot.price * matched;
+      matchedQty += matched;
+      if (!boughtAt) boughtAt = lot.filledAt;
+      lot.qty -= matched;
+      remaining -= matched;
+      if (lot.qty <= 1e-9) lots.shift();
+    }
+    lotsBySymbol.set(symbol, lots);
+    if (matchedQty <= 1e-9) continue;
+
+    const pnl = Number(tradePnl.toFixed(2));
+    closed.push({
+      id: o.id || `${symbol}-${o.filledAt || closed.length}`,
+      symbol,
+      qty: matchedQty,
+      entry: cost / matchedQty,
+      exit: price,
+      boughtAt,
+      soldAt: o.filledAt || o.submittedAt || null,
+      pnl,
+      result: pnl > 0 ? "win" : pnl < 0 ? "loss" : "flat",
+    });
+  }
+
+  return closed.sort((a, b) => {
+    const at = new Date(a.soldAt || 0).getTime();
+    const bt = new Date(b.soldAt || 0).getTime();
+    return bt - at;
+  });
+};
+
 function App() {
   const [tab, setTab] = useState(() =>
     typeof window !== "undefined" && window.location.hash === "#options"
@@ -127,6 +215,18 @@ function App() {
   }, []);
 
   const topFive = useMemo(() => data?.candidates?.slice(0, 5) ?? [], [data]);
+  const closedStockTrades = useMemo(
+    () => buildClosedStockTrades(trades?.allOrders ?? []),
+    [trades?.allOrders],
+  );
+  const stockOpenPositions = useMemo(
+    () => (trades?.openPositions ?? []).filter((p) => isStockSymbol(p.symbol)),
+    [trades?.openPositions],
+  );
+  const stockRealizedPnl = useMemo(
+    () => closedStockTrades.reduce((sum, trade) => sum + Number(trade.pnl ?? 0), 0),
+    [closedStockTrades],
+  );
   const pnlSeries = useMemo(
     () => buildRealizedPnlSeries(trades?.allOrders ?? [], trades?.summary?.totalPnl ?? 0),
     [trades?.allOrders, trades?.summary?.totalPnl],
@@ -377,50 +477,101 @@ function App() {
               </div>
             </section>
 
-            <section className="grid split">
-              <article className="card">
-                <div className="table-head">
-                  <h3>Open Positions</h3>
-                  <p>{trades?.summary?.openPositions ?? 0} active</p>
-                </div>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
+            <section className="card">
+              <div className="table-head">
+                <h3>Stock Trades</h3>
+                <p>
+                  Stock realized P/L:{" "}
+                  <span className={stockRealizedPnl >= 0 ? "up" : "down"}>
+                    {money(stockRealizedPnl)}
+                  </span>
+                  {" · "}
+                  {closedStockTrades.length} closed
+                </p>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Qty</th>
+                      <th>Entry</th>
+                      <th>Exit</th>
+                      <th>Bought</th>
+                      <th>Sold</th>
+                      <th>P/L</th>
+                      <th>Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {closedStockTrades.length === 0 && (
                       <tr>
-                        <th>Symbol</th>
-                        <th>Side</th>
-                        <th>Qty</th>
-                        <th>Avg Entry</th>
-                        <th>Current</th>
-                        <th>Market Value</th>
-                        <th>Cost Basis</th>
-                        <th>Unrealized P/L</th>
+                        <td colSpan={8}>No closed stock trades.</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {(trades?.openPositions ?? []).length === 0 && (
-                        <tr>
-                          <td colSpan={8}>No open positions.</td>
-                        </tr>
-                      )}
-                      {(trades?.openPositions ?? []).map((p) => (
-                        <tr key={p.symbol}>
-                          <td>{p.symbol}</td>
-                          <td className={p.side === "long" ? "up" : "down"}>{p.side || "-"}</td>
-                          <td>{Number(p.qty).toFixed(0)}</td>
-                          <td>{money(p.avgEntryPrice)}</td>
-                          <td>{money(p.currentPrice)}</td>
-                          <td>{money(p.marketValue)}</td>
-                          <td>{money(p.costBasis)}</td>
-                          <td className={p.unrealizedPnl >= 0 ? "up" : "down"}>
-                            {money(p.unrealizedPnl)} ({pct(p.unrealizedPnlPct, 2)})
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </article>
+                    )}
+                    {closedStockTrades.map((trade) => (
+                      <tr key={trade.id}>
+                        <td>{trade.symbol}</td>
+                        <td>{Number(trade.qty).toFixed(0)}</td>
+                        <td>{money(trade.entry)}</td>
+                        <td>{money(trade.exit)}</td>
+                        <td>{formatWhen(trade.boughtAt)}</td>
+                        <td>{formatWhen(trade.soldAt)}</td>
+                        <td className={trade.pnl >= 0 ? "up" : "down"}>{money(trade.pnl)}</td>
+                        <td className={trade.result === "win" ? "up" : trade.result === "loss" ? "down" : ""}>
+                          {trade.result}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="card">
+              <div className="table-head">
+                <h3>Open Positions</h3>
+                <p>{stockOpenPositions.length} active</p>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Side</th>
+                      <th>Qty</th>
+                      <th>Avg Entry</th>
+                      <th>Current</th>
+                      <th>Market Value</th>
+                      <th>Cost Basis</th>
+                      <th>Unrealized P/L</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stockOpenPositions.length === 0 && (
+                      <tr>
+                        <td colSpan={8}>No open stock positions.</td>
+                      </tr>
+                    )}
+                    {stockOpenPositions.map((p) => (
+                      <tr key={p.symbol}>
+                        <td>{p.symbol}</td>
+                        <td className={positionSide(p.side) === "long" ? "up" : "down"}>
+                          {positionSide(p.side)}
+                        </td>
+                        <td>{Number(p.qty).toFixed(0)}</td>
+                        <td>{money(p.avgEntryPrice)}</td>
+                        <td>{money(p.currentPrice)}</td>
+                        <td>{money(p.marketValue)}</td>
+                        <td>{money(p.costBasis)}</td>
+                        <td className={p.unrealizedPnl >= 0 ? "up" : "down"}>
+                          {money(p.unrealizedPnl)} ({pct(p.unrealizedPnlPct, 2)})
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
 
           </>
