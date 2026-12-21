@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import OptionsDashboard from "./OptionsDashboard.jsx";
 
@@ -169,6 +169,212 @@ const buildClosedStockTrades = (orders) => {
     return bt - at;
   });
 };
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const MAX_CHART_ZOOM = 8;
+
+const fullChartView = (chart) => ({
+  x: 0,
+  y: 0,
+  w: chart.width,
+  h: chart.height,
+});
+
+function PnlTrendChart({ chart }) {
+  const svgRef = useRef(null);
+  const chartRef = useRef(chart);
+  const viewRef = useRef(fullChartView(chart));
+  const dragRef = useRef(null);
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
+  const [view, setView] = useState(() => fullChartView(chart));
+  const [dragging, setDragging] = useState(false);
+
+  const setChartView = (next) => {
+    viewRef.current = next;
+    setView(next);
+  };
+
+  useEffect(() => {
+    chartRef.current = chart;
+  }, [chart]);
+
+  const zoomAt = (nextScale, originX, originY) => {
+    const prev = viewRef.current;
+    const scale = clamp(nextScale, 1, MAX_CHART_ZOOM);
+    const w = chart.width / scale;
+    const h = chart.height / scale;
+    const relX = prev.w === 0 ? 0.5 : (originX - prev.x) / prev.w;
+    const relY = prev.h === 0 ? 0.5 : (originY - prev.y) / prev.h;
+    const x = clamp(originX - relX * w, 0, chart.width - w);
+    const y = clamp(originY - relY * h, 0, chart.height - h);
+    setChartView({ x, y, w, h });
+  };
+
+  const clientToSvg = (clientX, clientY) => {
+    const svg = svgRef.current;
+    const current = viewRef.current;
+    if (!svg) return { x: current.x + current.w / 2, y: current.y + current.h / 2 };
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: current.x + ((clientX - rect.left) / Math.max(rect.width, 1)) * current.w,
+      y: current.y + ((clientY - rect.top) / Math.max(rect.height, 1)) * current.h,
+    };
+  };
+
+  const scale = chart.width / view.w;
+  const zoomed = scale > 1.01;
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    const onWheel = (event) => {
+      event.preventDefault();
+      const currentChart = chartRef.current;
+      const prev = viewRef.current;
+      const pointer = clientToSvg(event.clientX, event.clientY);
+      const origin =
+        Math.abs(pointer.y - currentChart.lastY) > prev.h * 0.22
+          ? { x: currentChart.lastX, y: currentChart.lastY }
+          : pointer;
+      const current = currentChart.width / prev.w;
+      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
+      const nextScale = clamp(current * factor, 1, MAX_CHART_ZOOM);
+      const w = currentChart.width / nextScale;
+      const h = currentChart.height / nextScale;
+      const relX = prev.w === 0 ? 0.5 : (origin.x - prev.x) / prev.w;
+      const relY = prev.h === 0 ? 0.5 : (origin.y - prev.y) / prev.h;
+      setChartView({
+        x: clamp(origin.x - relX * w, 0, currentChart.width - w),
+        y: clamp(origin.y - relY * h, 0, currentChart.height - h),
+        w,
+        h,
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const onPointerDown = (event) => {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointersRef.current.size === 2) {
+      const points = [...pointersRef.current.values()];
+      const dx = points[0].x - points[1].x;
+      const dy = points[0].y - points[1].y;
+      pinchRef.current = {
+        distance: Math.hypot(dx, dy),
+        scale: chart.width / viewRef.current.w,
+      };
+      dragRef.current = null;
+      setDragging(false);
+      return;
+    }
+    if (chart.width / viewRef.current.w > 1.01) {
+      dragRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        view: { ...viewRef.current },
+      };
+      setDragging(true);
+    }
+  };
+
+  const onPointerMove = (event) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const points = [...pointersRef.current.values()];
+      const dx = points[0].x - points[1].x;
+      const dy = points[0].y - points[1].y;
+      const distance = Math.hypot(dx, dy);
+      if (pinchRef.current.distance > 0) {
+        const midX = (points[0].x + points[1].x) / 2;
+        const midY = (points[0].y + points[1].y) / 2;
+        const pointer = clientToSvg(midX, midY);
+        const origin =
+          Math.abs(pointer.y - chart.lastY) > viewRef.current.h * 0.22
+            ? { x: chart.lastX, y: chart.lastY }
+            : pointer;
+        zoomAt(pinchRef.current.scale * (distance / pinchRef.current.distance), origin.x, origin.y);
+      }
+      return;
+    }
+
+    const drag = dragRef.current;
+    const svg = svgRef.current;
+    if (!drag || !svg) return;
+    const rect = svg.getBoundingClientRect();
+    const dx = ((event.clientX - drag.x) / Math.max(rect.width, 1)) * drag.view.w;
+    const dy = ((event.clientY - drag.y) / Math.max(rect.height, 1)) * drag.view.h;
+    setChartView({
+      x: clamp(drag.view.x - dx, 0, chart.width - drag.view.w),
+      y: clamp(drag.view.y - dy, 0, chart.height - drag.view.h),
+      w: drag.view.w,
+      h: drag.view.h,
+    });
+  };
+
+  const endPointer = (event) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (pointersRef.current.size === 0) {
+      dragRef.current = null;
+      setDragging(false);
+    }
+  };
+
+  const zoomBy = (factor) => {
+    const current = viewRef.current;
+    zoomAt((chart.width / current.w) * factor, chart.lastX, chart.lastY);
+  };
+
+  return (
+    <>
+      <div className="chart-zoom-bar">
+        <p className="chart-caption">Wheel or pinch to zoom. Drag to pan. Double-click resets.</p>
+        <div className="chart-zoom-controls">
+          <button type="button" onClick={() => zoomBy(1 / 1.4)} disabled={!zoomed}>
+            Zoom out
+          </button>
+          <button type="button" onClick={() => zoomBy(1.4)} disabled={scale >= MAX_CHART_ZOOM - 0.01}>
+            Zoom in
+          </button>
+          <button type="button" onClick={() => setChartView(fullChartView(chart))} disabled={!zoomed}>
+            Reset
+          </button>
+        </div>
+      </div>
+      <div className="chart-wrap">
+        <svg
+          ref={svgRef}
+          viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+          className={`pnl-chart${dragging ? " is-dragging" : ""}${zoomed ? " is-zoomed" : ""}`}
+          role="img"
+          aria-label="Realized P/L trend chart"
+          data-zoomed={zoomed ? "true" : "false"}
+          data-zoom={scale.toFixed(2)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endPointer}
+          onPointerCancel={endPointer}
+          onDoubleClick={() => setChartView(fullChartView(chart))}
+        >
+          <line
+            x1="0"
+            x2={chart.width}
+            y1={chart.zeroY}
+            y2={chart.zeroY}
+            className="chart-zero"
+          />
+          <path d={chart.path} className="chart-line" />
+          <circle cx={chart.lastX} cy={chart.lastY} r="4" className="chart-dot" />
+        </svg>
+      </div>
+    </>
+  );
+}
 
 function App() {
   const [tab, setTab] = useState(() =>
@@ -374,19 +580,7 @@ function App() {
                     </span>
                   </p>
                 </div>
-                <div className="chart-wrap">
-                  <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="pnl-chart" role="img">
-                    <line
-                      x1="0"
-                      x2={chart.width}
-                      y1={chart.zeroY}
-                      y2={chart.zeroY}
-                      className="chart-zero"
-                    />
-                    <path d={chart.path} className="chart-line" />
-                    <circle cx={chart.lastX} cy={chart.lastY} r="4" className="chart-dot" />
-                  </svg>
-                </div>
+                <PnlTrendChart chart={chart} />
                 <p className="chart-caption">Last update point: {chart.lastLabel}</p>
               </article>
 
