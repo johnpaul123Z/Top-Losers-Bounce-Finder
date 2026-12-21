@@ -16,7 +16,17 @@ const isStockSymbol = (symbol) => Boolean(symbol) && !isOptionSymbol(symbol);
 const formatWhen = (iso) => {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString();
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return `${d.toLocaleString("en-US", {
+    timeZone: "America/Chicago",
+    month: "numeric",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  })} CT`;
 };
 
 const positionSide = (side) =>
@@ -497,8 +507,8 @@ function App() {
                       <th>Qty</th>
                       <th>Entry</th>
                       <th>Exit</th>
-                      <th>Bought</th>
-                      <th>Sold</th>
+                      <th>Bought (CT)</th>
+                      <th>Sold (CT)</th>
                       <th>P/L</th>
                       <th>Result</th>
                     </tr>
