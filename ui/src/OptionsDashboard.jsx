@@ -445,7 +445,7 @@ function OptionsDashboard({ embedded = false }) {
         <p className="eyebrow">Paper trading · QQQ 1m EMA</p>
         <h1>QQQ Options Desk</h1>
         <p className="sub">
-          Live Alpaca paper positions and P/L. Buy a 200 EMA cross, sell a 5 EMA cross.
+          Live Alpaca paper positions and P/L. Buy a 200 EMA cross. Sell a 5 EMA cross. A 200 EMA cross the other way sells and buys the other side.
           Polls every 5 seconds. Live trading is disabled.
         </p>
         <div className="pill-row">

@@ -94,7 +94,7 @@ def test_halt_does_not_block_take_profit_exit():
     assert decision.action == "take_profit"
 
 
-def test_halt_blocks_losing_call_flip():
+def test_200_cross_flips_a_losing_call_even_if_profits_are_secured():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = _eval(
         position=pos,
@@ -106,4 +106,4 @@ def test_halt_blocks_losing_call_flip():
         st_lower=90.0,
         profits_secured=True,
     )
-    assert decision.action != "flip_to_puts"
+    assert decision.action == "flip_to_puts"

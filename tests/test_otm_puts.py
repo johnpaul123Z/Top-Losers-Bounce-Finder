@@ -78,7 +78,7 @@ def test_losing_flip_grows_past_the_old_17_cap():
     assert decision.qty == 19
 
 
-def test_200_cross_alone_does_not_sell_an_open_call():
+def test_200_cross_alone_sells_an_open_call_and_buys_puts():
     pos = OpenPosition(option_type="call", qty=1, entry_price=2.00)
     decision = evaluate(
         prev_close=101.0,
@@ -92,11 +92,36 @@ def test_200_cross_alone_does_not_sell_an_open_call():
         st_lower=95.0,
         st_upper=110.0,
         position=pos,
-        mark=2.50,
+        mark=1.40,
         size=1,
         cfg=BotConfig(),
     )
-    assert decision.action == "hold"
+    assert decision.action == "flip_to_puts"
+    assert decision.qty == 2
+
+
+def test_200_cross_alone_sells_an_open_put_and_buys_calls():
+    pos = OpenPosition(option_type="put", qty=1, entry_price=2.00)
+    decision = evaluate(
+        prev_close=99.0,
+        close=101.0,
+        prev_ema=100.0,
+        ema=100.0,
+        prev_ema_fast=100.4,
+        ema_fast=100.6,
+        low=98.8,
+        high=101.2,
+        st_direction=1.0,
+        prev_st_direction=1.0,
+        st_lower=95.0,
+        st_upper=110.0,
+        position=pos,
+        mark=1.40,
+        size=1,
+        cfg=BotConfig(),
+    )
+    assert decision.action == "flip_to_calls"
+    assert decision.qty == 2
 
 
 def test_default_config_is_two_strike_otm():

@@ -43,8 +43,8 @@ Config: `options_bot/config.yaml`. State: `data/options_bot_state.json` (gitigno
 
 Underlying: **QQQ**. Bars: **1-minute**, including premarket, overnight, and after-hours so the averages match a continuous chart. **200 EMA** is the buy line. **5 EMA** is the sell line.
 
-1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys a near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down. The bot also buys **bounces**, **rejections**, and **breakthroughs** on the 200 EMA when the **next candle opens** on the confirming side: open **above** after a bounce or up-break buys calls; open **below** after a rejection or down-break buys puts.
-2. **Sell on the 5 EMA.** A 1m close **across the 5 EMA** against the open option sells it, win or loss. If that same bar also closes through the 200 EMA and the exit is a loss, it buys the other side.
+1. **Buy during regular hours.** 8:30 CT open through the close (3:00 CT / 4:00 ET). A 1m close **across the 200 EMA** buys a near-term **2-strike OTM** option: **calls** on a cross up, **puts** on a cross down.
+2. **Sell on the 5 EMA. The 200 EMA overrides it.** A 1m close **across the 5 EMA** against the open option sells it, win or loss. A 1m close **across the 200 EMA** the other way sells the open option and buys the other side, even if the 5 EMA did not cross on that bar: puts close and calls are bought on a cross up; calls close and puts are bought on a cross down.
 3. **Done when the day is green.** New trades stop once that session's realized P/L is positive. A single winning exit does not stop the day while the session is still red. The next session starts again at 1 contract. A losing exit, including a flip to the other side, grows size by 1.25x, rounded up, with no size cap. `max_contracts: 0` means no ceiling. A positive `max_contracts` still ends the day after a losing exit at that size (`stop_after_max_loss`).
 4. **No overnight holds.** Any open option is sold at **15:59 ET / 2:59 CT**. No new entry on that bar.
 5. **One open options position at a time.** 0DTE skipped after `15:00` ET.

@@ -5,7 +5,7 @@ from typing import Any, Optional
 
 from options_bot.config import BotConfig
 from options_bot.levels import level_exit_reason
-from options_bot.signals import ema_cross_side, next_open_ema_entry
+from options_bot.signals import ema_cross_side
 from options_bot.sizing import size_after_pnl
 
 
@@ -87,11 +87,10 @@ def evaluate(
 ) -> Decision:
     """Decide one action from a completed 1-minute bar.
 
-    Buy when the 1m close crosses the 200 EMA, or when the prior bar bounced,
-    rejected, or broke through the 200 EMA and this bar opened on that side.
-    Sell when it crosses the 5 EMA against the open option. A same-bar 200
-    cross the other way buys that side. Flatten at the session close.
-    Supertrend does not open or close a trade.
+    Buy when the 1m close crosses the 200 EMA. Sell when it crosses the 5 EMA
+    against the open option. A 200 EMA close the other way overrides that exit
+    and buys the other side. Flatten at the session close. Supertrend does not
+    open or close a trade.
     """
     cross = ema_cross_side(prev_close, prev_ema, close, ema)
     fast_cross = (
@@ -189,7 +188,7 @@ def evaluate(
         if fast_exit is not None:
             return fast_exit
 
-        return Decision(action="hold", reason="in position; no 5 EMA cross", signals=signals)
+        return Decision(action="hold", reason="in position; no 5 EMA or 200 EMA exit", signals=signals)
 
     if position is not None:
         return Decision(action="hold", reason="in position; exits skipped this bar", signals=signals)
@@ -259,57 +258,9 @@ def evaluate(
             signals=signals,
         )
 
-    confirm = None
-    if (
-        open is not None
-        and prev_open is not None
-        and prev_high is not None
-        and prev_low is not None
-    ):
-        confirm = next_open_ema_entry(
-            setup_open=prev_open,
-            setup_high=prev_high,
-            setup_low=prev_low,
-            setup_close=prev_close,
-            setup_ema=prev_ema,
-            confirm_open=open,
-            prior_close=prev2_close,
-            prior_ema=prev2_ema,
-        )
-    if confirm is not None:
-        side, why = confirm
-        signals["ema_open_confirm"] = side
-        if side == "call":
-            if cfg.require_supertrend_agree_on_entry and not st_bullish:
-                return Decision(
-                    action="hold",
-                    reason=f"{why}, but Supertrend is not bullish (entry agreement required)",
-                    signals=signals,
-                )
-            return Decision(
-                action="enter_call",
-                reason=f"open window: {why}",
-                qty=size,
-                option_type="call",
-                signals=signals,
-            )
-        if cfg.require_supertrend_agree_on_entry and not st_bearish:
-            return Decision(
-                action="hold",
-                reason=f"{why}, but Supertrend is not bearish (entry agreement required)",
-                signals=signals,
-            )
-        return Decision(
-            action="enter_put",
-            reason=f"open window: {why}",
-            qty=size,
-            option_type="put",
-            signals=signals,
-        )
-
     return Decision(
         action="hold",
-        reason="flat; waiting for 200 EMA cross, bounce, rejection, or breakthrough",
+        reason="flat; waiting for 200 EMA cross",
         signals=signals,
     )
 
@@ -324,30 +275,35 @@ def _fast_ema_exit(
     signals: dict[str, Any],
     losses_today: int = 0,
 ) -> Optional[Decision]:
-    """Sell when the close crosses the 5 EMA against the option.
+    """Sell on a 5 EMA cross against the option.
 
-    If that same bar also closes through the 200 EMA, buy the other side.
+    A 200 EMA close through the other side overrides that exit and buys
+    the other side, even when the 5 EMA did not cross on this bar.
     """
+    if position.option_type == "call" and slow_cross == "below":
+        return _flip(
+            position,
+            side="put",
+            action="flip_to_puts",
+            why="1m close crossed below the 200 EMA",
+            pnl=pnl,
+            cfg=cfg,
+            signals=signals,
+            losses_today=losses_today,
+        )
+    if position.option_type == "put" and slow_cross == "above":
+        return _flip(
+            position,
+            side="call",
+            action="flip_to_calls",
+            why="1m close crossed above the 200 EMA",
+            pnl=pnl,
+            cfg=cfg,
+            signals=signals,
+            losses_today=losses_today,
+        )
+
     if position.option_type == "call" and fast_cross == "below":
-        if slow_cross == "below":
-            next_qty = size_after_pnl(
-                position.qty,
-                pnl or 0.0,
-                take_profit_dollars=cfg.take_profit_dollars,
-                starting_contracts=cfg.starting_contracts,
-                max_contracts=cfg.max_contracts,
-                losses_today=losses_today,
-            )
-            return Decision(
-                action="flip_to_puts",
-                reason=(
-                    "1m close crossed below the 5 EMA and the 200 EMA; "
-                    f"sell calls and buy {next_qty} 2-strike OTM put(s)"
-                ),
-                qty=next_qty,
-                option_type="put",
-                signals=signals,
-            )
         return Decision(
             action="signal_exit",
             reason="1m close crossed below the 5 EMA",
@@ -357,25 +313,6 @@ def _fast_ema_exit(
         )
 
     if position.option_type == "put" and fast_cross == "above":
-        if slow_cross == "above":
-            next_qty = size_after_pnl(
-                position.qty,
-                pnl or 0.0,
-                take_profit_dollars=cfg.take_profit_dollars,
-                starting_contracts=cfg.starting_contracts,
-                max_contracts=cfg.max_contracts,
-                losses_today=losses_today,
-            )
-            return Decision(
-                action="flip_to_calls",
-                reason=(
-                    "1m close crossed above the 5 EMA and the 200 EMA; "
-                    f"sell puts and buy {next_qty} 2-strike OTM call(s)"
-                ),
-                qty=next_qty,
-                option_type="call",
-                signals=signals,
-            )
         return Decision(
             action="signal_exit",
             reason="1m close crossed above the 5 EMA",
@@ -384,6 +321,36 @@ def _fast_ema_exit(
             signals=signals,
         )
     return None
+
+
+def _flip(
+    position: OpenPosition,
+    *,
+    side: str,
+    action: str,
+    why: str,
+    pnl: Optional[float],
+    cfg: BotConfig,
+    signals: dict[str, Any],
+    losses_today: int,
+) -> Decision:
+    next_qty = size_after_pnl(
+        position.qty,
+        pnl or 0.0,
+        take_profit_dollars=cfg.take_profit_dollars,
+        starting_contracts=cfg.starting_contracts,
+        max_contracts=cfg.max_contracts,
+        losses_today=losses_today,
+    )
+    held = "calls" if position.option_type == "call" else "puts"
+    bought = "call" if side == "call" else "put"
+    return Decision(
+        action=action,
+        reason=f"{why}; sell {held} and buy {next_qty} 2-strike OTM {bought}(s)",
+        qty=next_qty,
+        option_type=side,
+        signals=signals,
+    )
 
 
 def _st_flip(prev_dir: Optional[float], direction: Optional[float]) -> Optional[str]:

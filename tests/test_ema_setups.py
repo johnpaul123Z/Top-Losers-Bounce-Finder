@@ -30,14 +30,12 @@ def _eval(**kwargs):
     return evaluate(**defaults)
 
 
-def test_bounce_next_open_above_buys_calls():
+def test_bounce_next_open_above_does_not_buy():
     decision = _eval()
-    assert decision.action == "enter_call"
-    assert "bounce" in decision.reason
-    assert decision.signals.get("ema_open_confirm") == "call"
+    assert decision.action == "hold"
 
 
-def test_rejection_next_open_below_buys_puts():
+def test_rejection_next_open_below_does_not_buy():
     decision = _eval(
         prev_open=99.6,
         prev_high=100.15,
@@ -51,12 +49,10 @@ def test_rejection_next_open_below_buys_puts():
         st_direction=-1.0,
         prev_st_direction=-1.0,
     )
-    assert decision.action == "enter_put"
-    assert "rejection" in decision.reason
-    assert decision.signals.get("ema_open_confirm") == "put"
+    assert decision.action == "hold"
 
 
-def test_breakthrough_next_open_confirms_calls():
+def test_breakthrough_next_open_does_not_buy():
     # Setup closed through from below; this bar did not close-cross again.
     decision = _eval(
         prev2_close=99.7,
@@ -70,8 +66,7 @@ def test_breakthrough_next_open_confirms_calls():
         high=100.9,
         low=100.3,
     )
-    assert decision.action == "enter_call"
-    assert "breakthrough" in decision.reason
+    assert decision.action == "hold"
 
 
 def test_breakthrough_fails_when_next_open_is_back_through():
